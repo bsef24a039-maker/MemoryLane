@@ -1,4 +1,4 @@
-# MemoryLane – D2 & D3 Deliverables
+# MemoryLane – D2, D3 & D4 Deliverables
 
 ### D2 – Deliverable 2
 - ASP.NET Core MVC
@@ -14,4 +14,13 @@
 - Dependency Injection
 - Customized Identity Layout
 - IIS Local Deployment
+- Previous Tasks Integration
+
+### D4 – Deliverable 4
+- Generic Repository (`IRepository<T>`)
+- Generic Repository Implementation (`Repository<T>`)
+- View Components (`RecentMemoriesViewComponent`)
+- Session State Management
+- SignalR Real-Time Notifications
+- In-Memory Caching (`IMemoryCache`)
 - Previous Tasks Integration

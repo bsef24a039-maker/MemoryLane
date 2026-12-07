@@ -54,10 +54,13 @@
 
     </form>
 
-    <!-- AJAX results will appear here -->
+    <!-- AJAX results -->
     <div id="memoryResults">
         <partial name="_MemoryList" model="Model" />
     </div>
+
+    <!-- Recent Memories View Component -->
+    @await Component.InvokeAsync("RecentMemories")
 
 </main>
 

@@ -1,0 +1,36 @@
+﻿@model IEnumerable<MemoryLane_D2_MVC.Models.Memory>
+
+<section class="mt-4">
+    <h3 class="section-title">Your Recent Memories</h3>
+
+    @if (Model.Any())
+    {
+        <div class="row g-3">
+            @foreach (var memory in Model)
+            {
+                <div class="col-md-4">
+                    <div class="feature-paper h-100">
+                        <h5>@memory.Title</h5>
+
+                        <p class="muted">
+                            @memory.MemoryDate.ToString("dd MMM yyyy")
+                        </p>
+
+                        <p>@memory.Category</p>
+
+                        <a asp-controller="Memories"
+                           asp-action="Edit"
+                           asp-route-id="@memory.Id"
+                           class="btn btn-outline-forest btn-sm">
+                            View Memory
+                        </a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="muted">You haven't saved any memories yet.</p>
+    }
+</section>

@@ -1,8 +1,11 @@
 
 using MemoryLane_D2_MVC.Interfaces;
 using MemoryLane_D2_MVC.Models;
+using MemoryLane_D2_MVC.Hubs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Caching.Memory;
 using System.Security.Claims;
 
 namespace MemoryLane_D2_MVC.Controllers;
@@ -12,27 +15,63 @@ public class MemoriesController : Controller
 {
     private readonly IMemoryRepository _memoryRepository;
     private readonly IWebHostEnvironment _env;
+    private readonly IHubContext<NotificationHub> _hubContext;
+    private readonly IMemoryCache _cache;
+
+    private const string LastCategoryKey = "LastMemoryCategory_";
 
     public MemoriesController(
         IMemoryRepository memoryRepository,
-        IWebHostEnvironment env)
+        IWebHostEnvironment env,
+        IHubContext<NotificationHub> hubContext,
+        IMemoryCache cache)
     {
         _memoryRepository = memoryRepository;
         _env = env;
+        _hubContext = hubContext;
+        _cache = cache;
     }
 
     private string UserId =>
         User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
+    private string CategoryCacheKey =>
+        "MemoryCategories_" + UserId;
+
     // Display all memories
     public async Task<IActionResult> Index(
         string? search, string? category)
     {
+        string sessionKey = LastCategoryKey + UserId;
+
+        // Restore the last selected category
+        if (category == null)
+        {
+            category = HttpContext.Session.GetString(sessionKey);
+        }
+        else if (string.IsNullOrWhiteSpace(category))
+        {
+            HttpContext.Session.Remove(sessionKey);
+        }
+        else
+        {
+            HttpContext.Session.SetString(sessionKey, category);
+        }
+
         ViewBag.Search = search;
         ViewBag.Category = category;
 
-        ViewBag.Categories =
-            await _memoryRepository.GetCategoriesByUserIdAsync(UserId);
+        // Get categories from cache or database
+        ViewBag.Categories = await _cache.GetOrCreateAsync(
+            CategoryCacheKey,
+            async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow =
+                    TimeSpan.FromMinutes(10);
+
+                return (await _memoryRepository
+                    .GetCategoriesByUserIdAsync(UserId)).ToList();
+            });
 
         var memories = await _memoryRepository.GetByUserIdAsync(
             UserId, search, category);
@@ -45,6 +84,18 @@ public class MemoriesController : Controller
     public async Task<IActionResult> SearchAjax(
         string? search, string? category)
     {
+        string sessionKey = LastCategoryKey + UserId;
+
+        // Remember the selected category
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            HttpContext.Session.Remove(sessionKey);
+        }
+        else
+        {
+            HttpContext.Session.SetString(sessionKey, category);
+        }
+
         var memories = await _memoryRepository.GetByUserIdAsync(
             UserId, search, category);
 
@@ -75,6 +126,15 @@ public class MemoriesController : Controller
             model.ImagePath = await SavePhoto(photo);
 
         await _memoryRepository.CreateAsync(model);
+
+        // Clear cached categories
+        _cache.Remove(CategoryCacheKey);
+
+        // Send real-time notification
+        await _hubContext.Clients.Group(UserId).SendAsync(
+            "ReceiveNotification",
+            "Your new memory '" + model.Title +
+            "' was created successfully.");
 
         return RedirectToAction(nameof(Index));
     }
@@ -115,6 +175,9 @@ public class MemoriesController : Controller
 
         await _memoryRepository.UpdateAsync(item);
 
+        // Clear cached categories
+        _cache.Remove(CategoryCacheKey);
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -134,10 +197,13 @@ public class MemoriesController : Controller
     {
         await _memoryRepository.DeleteAsync(id, UserId);
 
+        // Clear cached categories
+        _cache.Remove(CategoryCacheKey);
+
         return RedirectToAction(nameof(Index));
     }
 
-    // Save Uploaded Photo
+  
     private async Task<string> SavePhoto(IFormFile photo)
     {
         var ext = Path.GetExtension(photo.FileName).ToLowerInvariant();

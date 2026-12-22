@@ -1,7 +1,423 @@
-@model Memory
-@{ ViewData["Title"] = "Edit Memory"; }
-<main class="account-area"><section class="account-card" style="max-width:650px"><p class="small-heading">UPDATE YOUR STORY</p><h1 class="section-title">Edit Memory</h1><form asp-action="Edit" method="post" enctype="multipart/form-data"><input asp-for="Id" type="hidden"><div asp-validation-summary="ModelOnly" class="text-danger"></div>
-<div class="mb-3"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control"></div><div class="mb-3"><label asp-for="Story" class="form-label"></label><textarea asp-for="Story" class="form-control" rows="4"></textarea></div>
-<div class="row"><div class="col-md-6 mb-3"><label asp-for="MemoryDate" class="form-label"></label><input asp-for="MemoryDate" type="date" class="form-control"></div><div class="col-md-6 mb-3"><label asp-for="Category" class="form-label"></label><select asp-for="Category" class="form-select"><option>Daily Life</option><option>Travel</option><option>Family</option><option>Friends</option><option>Celebration</option><option>Achievement</option></select></div></div>
-<div class="mb-3"><label asp-for="Place" class="form-label"></label><input asp-for="Place" class="form-control"></div><div class="mb-3"><label class="form-label">Replace photo</label><input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" class="form-control"></div>
-<button class="btn btn-terracotta">Save Changes</button> <a asp-action="Index" class="btn btn-outline-forest">Cancel</a></form></section></main>
+@model MemoryLane_D2_MVC.Models.Memory
+
+@{
+    ViewData["Title"] = "Edit Memory";
+
+    var memoryPhotos = Model.Photos?
+        .Where(p => !string.IsNullOrWhiteSpace(p.ImagePath))
+        .ToList() ?? new List<MemoryLane_D2_MVC.Models.MemoryPhoto>();
+
+    bool hasLegacyImage = !string.IsNullOrWhiteSpace(Model.ImagePath) &&
+        !memoryPhotos.Any(p => p.ImagePath == Model.ImagePath);
+}
+
+<div class="memory-create-page">
+    <section class="memory-create-card">
+
+        <div class="memory-create-heading">
+            <p class="small-heading">UPDATE YOUR STORY</p>
+            <h1>Edit Memory</h1>
+            <p>Keep your special moments up to date.</p>
+        </div>
+
+        <form asp-controller="Memories"
+              asp-action="Edit"
+              asp-route-id="@Model.Id"
+              method="post"
+              enctype="multipart/form-data">
+
+            <input asp-for="Id" type="hidden" />
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="Title" class="form-label"></label>
+                <input asp-for="Title" class="form-control" />
+                <span asp-validation-for="Title"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Story" class="form-label"></label>
+                <textarea asp-for="Story"
+                          class="form-control"
+                          rows="4"></textarea>
+                <span asp-validation-for="Story"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="MemoryDate"
+                           class="form-label"></label>
+                    <input asp-for="MemoryDate"
+                           type="date"
+                           class="form-control" />
+                    <span asp-validation-for="MemoryDate"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Category"
+                           class="form-label"></label>
+                    <select asp-for="Category"
+                            class="form-select">
+                        <option value="">Select Category</option>
+                        <option value="Daily Life">Daily Life</option>
+                        <option value="Travel">Travel</option>
+                        <option value="Family">Family</option>
+                        <option value="Friends">Friends</option>
+                        <option value="Celebration">Celebration</option>
+                        <option value="Achievement">Achievement</option>
+                    </select>
+                    <span asp-validation-for="Category"
+                          class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Place" class="form-label"></label>
+                <input asp-for="Place" class="form-control" />
+                <span asp-validation-for="Place"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="AlbumId"
+                       class="form-label">Choose Album</label>
+
+                <select asp-for="AlbumId" class="form-select">
+                    <option value="">No Album</option>
+
+                    @if (ViewBag.Albums != null)
+                    {
+                        foreach (var album in ViewBag.Albums)
+                        {
+                            <option value="@album.Id">
+                                @album.Name
+                            </option>
+                        }
+                    }
+                </select>
+
+                <span asp-validation-for="AlbumId"
+                      class="text-danger"></span>
+            </div>
+
+            <!-- Existing Photos -->
+            <div class="mb-4">
+                <label class="form-label">Current Photos</label>
+
+                <p class="text-muted small">
+                    Click × to mark a photo for removal.
+                    Click Undo if you change your mind.
+                </p>
+
+                <div class="row g-3" id="existingPhotos">
+
+                    @if (hasLegacyImage)
+                    {
+                        <div class="col-6 col-md-4 existing-photo-card"
+                             data-legacy="true">
+
+                            <img src="@Url.Content(Model.ImagePath!)"
+                                 alt="@Model.Title" />
+
+                            <p class="small text-muted mt-1">
+                                Existing photo
+                            </p>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger remove-existing-photo">
+                                × Remove
+                            </button>
+                        </div>
+                    }
+
+                    @foreach (var photo in memoryPhotos)
+                    {
+                        <div class="col-6 col-md-4 existing-photo-card"
+                             data-photo-id="@photo.Id">
+
+                            <img src="@Url.Content(photo.ImagePath)"
+                                 alt="@Model.Title" />
+
+                            <p class="small text-muted mt-1">
+                                Existing photo
+                            </p>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger remove-existing-photo">
+                                × Remove
+                            </button>
+                        </div>
+                    }
+
+                    @if (!hasLegacyImage && !memoryPhotos.Any())
+                    {
+                        <div class="col-12">
+                            <p class="text-muted">
+                                No photos have been added yet.
+                            </p>
+                        </div>
+                    }
+
+                </div>
+
+                <!-- Selected deletion IDs are added here by JavaScript -->
+                <div id="deletedPhotoInputs"></div>
+
+                <input type="hidden"
+                       id="removeLegacyImage"
+                       name="removeLegacyImage"
+                       value="false" />
+            </div>
+
+            <!-- Add More Photos -->
+            <div class="mb-3">
+                <label class="form-label">Add More Photos</label>
+
+                <p class="text-muted small">
+                    Select multiple JPG, PNG or WEBP images.
+                    Each image can be up to 5 MB.
+                    Your existing photos will remain saved unless marked for removal.
+                </p>
+
+                <input type="file"
+                       id="memoryPhotos"
+                       name="photos"
+                       accept=".jpg,.jpeg,.png,.webp"
+                       class="form-control"
+                       multiple />
+
+                <div id="photoPreview" class="row g-3 mt-2"></div>
+            </div>
+
+            <div class="memory-create-actions">
+                <button type="submit" class="btn btn-terracotta">
+                    Save Changes
+                </button>
+
+                <a asp-controller="Memories"
+                   asp-action="Index"
+                   class="btn btn-outline-forest">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+    </section>
+</div>
+
+<style>
+    .existing-photo-card img,
+    .photo-preview-card img {
+        width: 100%;
+        height: 140px;
+        object-fit: cover;
+        border-radius: 12px;
+        border: 2px solid #e4d9c8;
+    }
+
+    .existing-photo-card.marked-for-removal {
+        opacity: 0.45;
+    }
+
+        .existing-photo-card.marked-for-removal img {
+            filter: grayscale(100%);
+        }
+
+    .photo-preview-card {
+        position: relative;
+    }
+
+    .remove-preview-photo {
+        position: absolute;
+        top: 6px;
+        right: 12px;
+        width: 28px;
+        height: 28px;
+        border: none;
+        border-radius: 50%;
+        background: #a33c32;
+        color: white;
+        font-size: 20px;
+        line-height: 24px;
+        cursor: pointer;
+    }
+</style>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            // Existing saved photos: mark for removal or undo.
+            const existingPhotos =
+                document.querySelectorAll(".existing-photo-card");
+
+            const deletedPhotoInputs =
+                document.getElementById("deletedPhotoInputs");
+
+            const removeLegacyImage =
+                document.getElementById("removeLegacyImage");
+
+            existingPhotos.forEach(function (card) {
+
+                const button =
+                    card.querySelector(".remove-existing-photo");
+
+                button.addEventListener("click", function () {
+
+                    const marked =
+                        card.classList.toggle("marked-for-removal");
+
+                    if (marked) {
+                        button.textContent = "Undo";
+                        button.classList.remove("btn-outline-danger");
+                        button.classList.add("btn-outline-success");
+                    }
+                    else {
+                        button.textContent = "× Remove";
+                        button.classList.remove("btn-outline-success");
+                        button.classList.add("btn-outline-danger");
+                    }
+
+                    updateDeletedPhotoInputs();
+                });
+            });
+
+            function updateDeletedPhotoInputs() {
+
+                deletedPhotoInputs.innerHTML = "";
+
+                removeLegacyImage.value = "false";
+
+                existingPhotos.forEach(function (card) {
+
+                    if (!card.classList.contains("marked-for-removal")) {
+                        return;
+                    }
+
+                    if (card.dataset.legacy === "true") {
+                        removeLegacyImage.value = "true";
+                        return;
+                    }
+
+                    const photoId = card.dataset.photoId;
+
+                    if (photoId) {
+                        const hidden = document.createElement("input");
+
+                        hidden.type = "hidden";
+                        hidden.name = "deletedPhotoIds";
+                        hidden.value = photoId;
+
+                        deletedPhotoInputs.appendChild(hidden);
+                    }
+                });
+            }
+
+            // Newly selected photos: preview and remove before upload.
+            const photoInput = document.getElementById("memoryPhotos");
+            const preview = document.getElementById("photoPreview");
+
+            let selectedFiles = [];
+
+            photoInput.addEventListener("change", function () {
+
+                const newFiles = Array.from(photoInput.files);
+                const allowedExtensions = ["jpg", "jpeg", "png", "webp"];
+
+                for (const file of newFiles) {
+
+                    const extension = file.name
+                        .split(".")
+                        .pop()
+                        .toLowerCase();
+
+                    if (!allowedExtensions.includes(extension)) {
+                        alert("Only JPG, PNG and WEBP images are allowed.");
+                        photoInput.value = "";
+                        selectedFiles = [];
+                        renderPreviews();
+                        return;
+                    }
+
+                    if (file.size > 5 * 1024 * 1024) {
+                        alert(file.name + " exceeds the 5 MB limit.");
+                        photoInput.value = "";
+                        selectedFiles = [];
+                        renderPreviews();
+                        return;
+                    }
+                }
+
+                selectedFiles = selectedFiles.concat(newFiles);
+
+                updateFileInput();
+                renderPreviews();
+            });
+
+            function updateFileInput() {
+
+                const dataTransfer = new DataTransfer();
+
+                selectedFiles.forEach(function (file) {
+                    dataTransfer.items.add(file);
+                });
+
+                photoInput.files = dataTransfer.files;
+            }
+
+            function renderPreviews() {
+
+                preview.innerHTML = "";
+
+                selectedFiles.forEach(function (file, index) {
+
+                    const column = document.createElement("div");
+                    column.className = "col-6 col-md-4 photo-preview-card";
+
+                    const image = document.createElement("img");
+                    image.alt = file.name;
+
+                    const removeButton = document.createElement("button");
+                    removeButton.type = "button";
+                    removeButton.className = "remove-preview-photo";
+                    removeButton.textContent = "×";
+                    removeButton.title = "Remove selected photo";
+
+                    removeButton.addEventListener("click", function () {
+
+                        selectedFiles.splice(index, 1);
+
+                        updateFileInput();
+                        renderPreviews();
+                    });
+
+                    const caption = document.createElement("p");
+                    caption.textContent = file.name;
+                    caption.className = "small text-muted mt-1";
+                    caption.style.wordBreak = "break-word";
+
+                    const reader = new FileReader();
+
+                    reader.onload = function (event) {
+                        image.src = event.target.result;
+                    };
+
+                    reader.readAsDataURL(file);
+
+                    column.appendChild(image);
+                    column.appendChild(removeButton);
+                    column.appendChild(caption);
+
+                    preview.appendChild(column);
+                });
+            }
+        });
+    </script>
+}

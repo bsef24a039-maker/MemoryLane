@@ -1,4 +1,3 @@
-
 using MemoryLane_D2_MVC.Interfaces;
 using MemoryLane_D2_MVC.Models;
 using MemoryLane_D2_MVC.Hubs;
@@ -14,19 +13,28 @@ namespace MemoryLane_D2_MVC.Controllers;
 public class MemoriesController : Controller
 {
     private readonly IMemoryRepository _memoryRepository;
+    private readonly IAlbumRepository _albumRepository;
     private readonly IWebHostEnvironment _env;
     private readonly IHubContext<NotificationHub> _hubContext;
     private readonly IMemoryCache _cache;
 
     private const string LastCategoryKey = "LastMemoryCategory_";
+    private const long MaxPhotoSize = 5 * 1024 * 1024;
+
+    private static readonly string[] AllowedPhotoExtensions =
+    {
+        ".jpg", ".jpeg", ".png", ".webp"
+    };
 
     public MemoriesController(
         IMemoryRepository memoryRepository,
+        IAlbumRepository albumRepository,
         IWebHostEnvironment env,
         IHubContext<NotificationHub> hubContext,
         IMemoryCache cache)
     {
         _memoryRepository = memoryRepository;
+        _albumRepository = albumRepository;
         _env = env;
         _hubContext = hubContext;
         _cache = cache;
@@ -38,13 +46,18 @@ public class MemoriesController : Controller
     private string CategoryCacheKey =>
         "MemoryCategories_" + UserId;
 
-    // Display all memories
+    private async Task LoadAlbums()
+    {
+        ViewBag.Albums =
+            await _albumRepository.GetByUserIdAsync(UserId);
+    }
+
+    // Display all memories and On This Day flashbacks
     public async Task<IActionResult> Index(
         string? search, string? category)
     {
         string sessionKey = LastCategoryKey + UserId;
 
-        // Restore the last selected category
         if (category == null)
         {
             category = HttpContext.Session.GetString(sessionKey);
@@ -61,7 +74,6 @@ public class MemoriesController : Controller
         ViewBag.Search = search;
         ViewBag.Category = category;
 
-        // Get categories from cache or database
         ViewBag.Categories = await _cache.GetOrCreateAsync(
             CategoryCacheKey,
             async entry =>
@@ -76,7 +88,134 @@ public class MemoriesController : Controller
         var memories = await _memoryRepository.GetByUserIdAsync(
             UserId, search, category);
 
-        return View(memories);
+        var today = DateTime.Today;
+
+        var allUserMemories = await _memoryRepository.GetByUserIdAsync(
+            UserId, null, null);
+
+        var flashbackMemories = allUserMemories
+            .Where(m =>
+                m.MemoryDate.Month == today.Month &&
+                m.MemoryDate.Day == today.Day &&
+                m.MemoryDate.Year < today.Year)
+            .OrderByDescending(m => m.MemoryDate)
+            .ToList();
+
+        ViewBag.OnThisDayMemories = flashbackMemories;
+
+        return View("Index", memories);
+    }
+
+    // Display memories in chronological timeline
+    public async Task<IActionResult> Timeline()
+    {
+        var memories = await _memoryRepository.GetByUserIdAsync(
+            UserId, null, null);
+
+        var timelineMemories = memories
+            .OrderByDescending(m => m.MemoryDate)
+            .ThenByDescending(m => m.CreatedAt)
+            .ToList();
+
+        return View("Timeline", timelineMemories);
+    }
+
+    // Display favourite memories
+    public async Task<IActionResult> Favourites()
+    {
+        var memories = await _memoryRepository.GetByUserIdAsync(
+            UserId, null, null);
+
+        var favouriteMemories = memories
+            .Where(m => m.IsFavourite)
+            .OrderByDescending(m => m.MemoryDate)
+            .ThenByDescending(m => m.CreatedAt)
+            .ToList();
+
+        return View("Favourites", favouriteMemories);
+    }
+
+    // Add or remove a memory from favourites
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleFavourite(int id)
+    {
+        var item = await _memoryRepository.GetByIdAsync(id, UserId);
+
+        if (item == null)
+            return NotFound();
+
+        item.IsFavourite = !item.IsFavourite;
+
+        await _memoryRepository.UpdateAsync(item);
+
+        TempData["Message"] = item.IsFavourite
+            ? "Memory added to favourites."
+            : "Memory removed from favourites.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Enable sharing for a memory
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnableSharing(int id)
+    {
+        var item = await _memoryRepository.GetByIdAsync(id, UserId);
+
+        if (item == null)
+            return NotFound();
+
+        var shareToken = await _memoryRepository.EnableSharingAsync(
+            id, UserId);
+
+        if (shareToken == null)
+            return NotFound();
+
+        string? shareLink = Url.Action(
+            nameof(Shared),
+            "Memories",
+            new { shareToken = shareToken.Value },
+            Request.Scheme);
+
+        TempData["ShareLink"] = shareLink;
+        TempData["Message"] =
+            "Your memory is now shared. Copy the link to share it.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Disable sharing for a memory
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DisableSharing(int id)
+    {
+        var result = await _memoryRepository.DisableSharingAsync(
+            id, UserId);
+
+        if (!result)
+            return NotFound();
+
+        TempData["Message"] = "Memory sharing has been disabled.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Public page for viewing a shared memory
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<IActionResult> Shared(Guid shareToken)
+    {
+        if (shareToken == Guid.Empty)
+            return NotFound();
+
+        var memory = await _memoryRepository.GetSharedMemoryAsync(
+            shareToken);
+
+        if (memory == null)
+            return NotFound();
+
+        return View("SharedMemory", memory);
     }
 
     // AJAX Search and Category Filter
@@ -86,7 +225,6 @@ public class MemoriesController : Controller
     {
         string sessionKey = LastCategoryKey + UserId;
 
-        // Remember the selected category
         if (string.IsNullOrWhiteSpace(category))
         {
             HttpContext.Session.Remove(sessionKey);
@@ -102,57 +240,138 @@ public class MemoriesController : Controller
         return PartialView("_MemoryList", memories);
     }
 
-    // Display Create Form
-    public IActionResult Create()
+    // Display Create Memory Form
+    [HttpGet]
+    public async Task<IActionResult> Create()
     {
-        return View(new Memory { MemoryDate = DateTime.Today });
+        await LoadAlbums();
+
+        var model = new Memory
+        {
+            MemoryDate = DateTime.Today
+        };
+
+        return View("~/Views/Memories/Create.cshtml", model);
     }
 
-    // Create Memory
+    // Save New Memory with Multiple Photos
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(
-        Memory model, IFormFile? photo)
+        Memory model, List<IFormFile>? photos)
     {
         ModelState.Remove("User");
         ModelState.Remove("UserId");
+        ModelState.Remove("Album");
+
+        ValidatePhotos(photos);
+
+        if (model.AlbumId.HasValue)
+        {
+            var album = await _albumRepository.GetByIdAsync(
+                model.AlbumId.Value, UserId);
+
+            if (album == null)
+            {
+                ModelState.AddModelError(
+                    "AlbumId",
+                    "Please select a valid album.");
+            }
+        }
 
         if (!ModelState.IsValid)
-            return View(model);
+        {
+            await LoadAlbums();
+
+            return View("~/Views/Memories/Create.cshtml", model);
+        }
 
         model.UserId = UserId;
 
-        if (photo != null)
-            model.ImagePath = await SavePhoto(photo);
+        var uploadedPhotos = new List<MemoryPhoto>();
 
-        await _memoryRepository.CreateAsync(model);
+        if (photos != null)
+        {
+            foreach (var photo in photos.Where(p => p.Length > 0))
+            {
+                string imagePath = await SavePhoto(photo);
 
-        // Clear cached categories
+                uploadedPhotos.Add(new MemoryPhoto
+                {
+                    ImagePath = imagePath,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+        }
+
+        if (uploadedPhotos.Count > 0)
+        {
+            model.ImagePath = uploadedPhotos[0].ImagePath;
+        }
+
+        int memoryId = await _memoryRepository.CreateAsync(model);
+
+        if (uploadedPhotos.Count > 0)
+        {
+            await _memoryRepository.AddPhotosAsync(
+                memoryId, UserId, uploadedPhotos);
+        }
+
         _cache.Remove(CategoryCacheKey);
 
-        // Send real-time notification
         await _hubContext.Clients.Group(UserId).SendAsync(
             "ReceiveNotification",
             "Your new memory '" + model.Title +
             "' was created successfully.");
 
+        TempData["Message"] = "Memory created successfully.";
+
         return RedirectToAction(nameof(Index));
     }
 
-    // Display Edit Form
+    // Display one memory in read-only mode
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var item = await _memoryRepository.GetByIdAsync(id, UserId);
+
+        if (item == null)
+            return NotFound();
+
+        // Load all photos belonging to this memory.
+        item.Photos = (await _memoryRepository
+            .GetPhotosByMemoryIdAsync(id, UserId)).ToList();
+
+        return View("~/Views/Memories/Details.cshtml", item);
+    }
+
+    // Display Edit Memory Form
+    [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
         var item = await _memoryRepository.GetByIdAsync(id, UserId);
 
-        return item == null ? NotFound() : View(item);
+        if (item == null)
+            return NotFound();
+
+        await LoadAlbums();
+
+        return View("~/Views/Memories/Edit.cshtml", item);
     }
 
-    // Update Memory
+    // Update Existing Memory, Remove Selected Photos and Add More Photos
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(
-        int id, Memory model, IFormFile? photo)
+        int id,
+        Memory model,
+        List<IFormFile>? photos,
+        List<int>? deletedPhotoIds,
+        bool removeLegacyImage = false)
     {
+        if (id != model.Id)
+            return BadRequest();
+
         var item = await _memoryRepository.GetByIdAsync(id, UserId);
 
         if (item == null)
@@ -160,33 +379,135 @@ public class MemoriesController : Controller
 
         ModelState.Remove("User");
         ModelState.Remove("UserId");
+        ModelState.Remove("Album");
+
+        ValidatePhotos(photos);
+
+        if (model.AlbumId.HasValue)
+        {
+            var album = await _albumRepository.GetByIdAsync(
+                model.AlbumId.Value, UserId);
+
+            if (album == null)
+            {
+                ModelState.AddModelError(
+                    "AlbumId",
+                    "Please select a valid album.");
+            }
+        }
 
         if (!ModelState.IsValid)
-            return View(model);
+        {
+            await LoadAlbums();
+
+            model.ImagePath = item.ImagePath;
+            model.Photos = item.Photos;
+
+            return View("~/Views/Memories/Edit.cshtml", model);
+        }
 
         item.Title = model.Title;
         item.Story = model.Story;
         item.MemoryDate = model.MemoryDate;
         item.Category = model.Category;
         item.Place = model.Place;
+        item.AlbumId = model.AlbumId;
 
-        if (photo != null)
-            item.ImagePath = await SavePhoto(photo);
+        var removedPaths = new List<string>();
+
+        // Delete selected saved photos after verifying ownership.
+        if (deletedPhotoIds != null)
+        {
+            foreach (int photoId in deletedPhotoIds.Distinct())
+            {
+                var savedPhoto = item.Photos?
+                    .FirstOrDefault(p => p.Id == photoId);
+
+                if (savedPhoto == null)
+                    continue;
+
+                bool deleted = await _memoryRepository.DeletePhotoAsync(
+                    photoId, id, UserId);
+
+                if (deleted)
+                {
+                    removedPaths.Add(savedPhoto.ImagePath);
+                }
+            }
+        }
+
+        // Remove the old single-image path if requested.
+        if (removeLegacyImage &&
+            !string.IsNullOrWhiteSpace(item.ImagePath))
+        {
+            removedPaths.Add(item.ImagePath);
+            item.ImagePath = null;
+        }
+
+        // If the main image was deleted, use another remaining photo.
+        if (!string.IsNullOrWhiteSpace(item.ImagePath) &&
+            removedPaths.Contains(item.ImagePath))
+        {
+            item.ImagePath = item.Photos?
+                .Where(p =>
+                    !removedPaths.Contains(p.ImagePath) &&
+                    !(deletedPhotoIds?.Contains(p.Id) ?? false))
+                .Select(p => p.ImagePath)
+                .FirstOrDefault();
+        }
+
+        // Save newly uploaded photos.
+        var uploadedPhotos = new List<MemoryPhoto>();
+
+        if (photos != null)
+        {
+            foreach (var photo in photos.Where(p => p.Length > 0))
+            {
+                string imagePath = await SavePhoto(photo);
+
+                uploadedPhotos.Add(new MemoryPhoto
+                {
+                    ImagePath = imagePath,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+        }
+
+        // If no main image remains, use the first newly uploaded photo.
+        if (string.IsNullOrWhiteSpace(item.ImagePath) &&
+            uploadedPhotos.Count > 0)
+        {
+            item.ImagePath = uploadedPhotos[0].ImagePath;
+        }
 
         await _memoryRepository.UpdateAsync(item);
 
-        // Clear cached categories
-        _cache.Remove(CategoryCacheKey);
+        if (uploadedPhotos.Count > 0)
+        {
+            await _memoryRepository.AddPhotosAsync(
+                id, UserId, uploadedPhotos);
+        }
+
+        // Delete physical files only after database updates succeed.
+        foreach (var path in removedPaths.Distinct())
+        {
+            DeletePhotoFile(path);
+        }
+
+        TempData["Message"] = "Memory updated successfully.";
 
         return RedirectToAction(nameof(Index));
     }
 
     // Display Delete Confirmation
+    [HttpGet]
     public async Task<IActionResult> Delete(int id)
     {
         var item = await _memoryRepository.GetByIdAsync(id, UserId);
 
-        return item == null ? NotFound() : View(item);
+        return item == null
+            ? NotFound()
+            : View("Delete", item);
     }
 
     // Delete Memory
@@ -195,37 +516,118 @@ public class MemoriesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
-        await _memoryRepository.DeleteAsync(id, UserId);
+        var item = await _memoryRepository.GetByIdAsync(id, UserId);
 
-        // Clear cached categories
+        if (item == null)
+            return NotFound();
+
+        var imagePaths = item.Photos?
+            .Select(p => p.ImagePath)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToList() ?? new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(item.ImagePath))
+        {
+            imagePaths.Add(item.ImagePath);
+        }
+
+        var result = await _memoryRepository.DeleteAsync(id, UserId);
+
+        if (!result)
+            return NotFound();
+
+        foreach (var path in imagePaths.Distinct())
+        {
+            DeletePhotoFile(path);
+        }
+
         _cache.Remove(CategoryCacheKey);
+
+        TempData["Message"] = "Memory deleted successfully.";
 
         return RedirectToAction(nameof(Index));
     }
 
-  
+    // Validate multiple uploaded photos
+    private void ValidatePhotos(List<IFormFile>? photos)
+    {
+        if (photos == null)
+            return;
+
+        foreach (var photo in photos)
+        {
+            if (photo.Length == 0)
+                continue;
+
+            var ext = Path.GetExtension(photo.FileName)
+                .ToLowerInvariant();
+
+            if (!AllowedPhotoExtensions.Contains(ext))
+            {
+                ModelState.AddModelError(
+                    "photos",
+                    "Only JPG, JPEG, PNG and WEBP images are allowed.");
+
+                return;
+            }
+
+            if (photo.Length > MaxPhotoSize)
+            {
+                ModelState.AddModelError(
+                    "photos",
+                    "Each image must be 5 MB or smaller.");
+
+                return;
+            }
+        }
+    }
+
+    // Save one uploaded photo
     private async Task<string> SavePhoto(IFormFile photo)
     {
         var ext = Path.GetExtension(photo.FileName).ToLowerInvariant();
-
-        if (photo.Length > 5 * 1024 * 1024 ||
-            !new[] { ".jpg", ".jpeg", ".png", ".webp" }.Contains(ext))
-        {
-            throw new InvalidOperationException(
-                "Only JPG, PNG or WEBP images up to 5 MB are allowed.");
-        }
-
         var name = $"{Guid.NewGuid()}{ext}";
 
         var folder = Path.Combine(_env.WebRootPath, "uploads");
 
         Directory.CreateDirectory(folder);
 
-        using var stream = System.IO.File.Create(
-            Path.Combine(folder, name));
+        var filePath = Path.Combine(folder, name);
+
+        using var stream = System.IO.File.Create(filePath);
 
         await photo.CopyToAsync(stream);
 
         return "/uploads/" + name;
+    }
+
+    // Delete a photo file only when it belongs to the uploads folder.
+    private void DeletePhotoFile(string? imagePath)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath))
+            return;
+
+        var fileName = Path.GetFileName(imagePath);
+
+        if (string.IsNullOrWhiteSpace(fileName))
+            return;
+
+        var uploadsFolder = Path.GetFullPath(
+            Path.Combine(_env.WebRootPath, "uploads"));
+
+        var filePath = Path.GetFullPath(
+            Path.Combine(uploadsFolder, fileName));
+
+        if (!filePath.StartsWith(
+                uploadsFolder + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (System.IO.File.Exists(filePath))
+        {
+            System.IO.File.Delete(filePath);
+        }
     }
 }

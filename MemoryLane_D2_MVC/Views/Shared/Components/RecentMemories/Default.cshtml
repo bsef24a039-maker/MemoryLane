@@ -10,7 +10,25 @@
             {
                 <div class="col-md-4">
                     <div class="feature-paper h-100">
-                        <h5>@memory.Title</h5>
+
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="mb-0">@memory.Title</h5>
+
+                            <form asp-controller="Memories"
+                                  asp-action="ToggleFavourite"
+                                  asp-route-id="@memory.Id"
+                                  method="post">
+
+                                @Html.AntiForgeryToken()
+
+                                <button type="submit"
+                                        class="btn btn-sm @(memory.IsFavourite ? "btn-danger" : "btn-outline-danger")"
+                                        title="@(memory.IsFavourite ? "Remove from favourites" : "Add to favourites")"
+                                        style="font-size: 20px;">
+                                    @(memory.IsFavourite ? "♥" : "♡")
+                                </button>
+                            </form>
+                        </div>
 
                         <p class="muted">
                             @memory.MemoryDate.ToString("dd MMM yyyy")
@@ -19,11 +37,12 @@
                         <p>@memory.Category</p>
 
                         <a asp-controller="Memories"
-                           asp-action="Edit"
+                           asp-action="Details"
                            asp-route-id="@memory.Id"
                            class="btn btn-outline-forest btn-sm">
                             View Memory
                         </a>
+
                     </div>
                 </div>
             }

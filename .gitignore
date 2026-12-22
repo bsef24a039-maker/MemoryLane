@@ -1,0 +1,20 @@
+# Visual Studio
+.vs/
+**/.vs/
+*.suo
+*.user
+*.csproj.user
+
+# Build output for all projects
+**/bin/
+**/obj/
+
+# Uploaded photos
+**/wwwroot/uploads/
+
+# Backup files
+MemoryLane_D2_MVC.zip
+
+# Operating system
+.DS_Store
+Thumbs.db

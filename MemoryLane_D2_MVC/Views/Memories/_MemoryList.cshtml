@@ -8,11 +8,38 @@
         {
             <div class="col-md-4">
 
-                <article class="journal-card">
+                <article class="journal-card memory-clickable-card"
+                         onclick="openMemoryDetails(event, '@Url.Action("Details", "Memories", new { id = item.Id })')"
+                         style="cursor: pointer;">
 
-                    @if (!string.IsNullOrEmpty(item.ImagePath))
+                    @{
+                        var photos = item.Photos?
+                        .Select(p => p.ImagePath)
+                        .Where(p => !string.IsNullOrWhiteSpace(p))
+                        .ToList() ?? new List<string>();
+
+                        if (!string.IsNullOrWhiteSpace(item.ImagePath) &&
+                        !photos.Contains(item.ImagePath))
+                        {
+                            photos.Insert(0, item.ImagePath);
+                        }
+
+                        var story = item.Story ?? "";
+                    }
+
+                    <!-- MEMORY PHOTOS -->
+                    @if (photos.Any())
                     {
-                        <img src="@item.ImagePath" alt="@item.Title">
+                        <div class="memory-photo-gallery">
+
+                            @foreach (var photo in photos)
+                            {
+                                <img src="@Url.Content(photo)"
+                                     alt="@item.Title"
+                                     class="memory-gallery-image" />
+                            }
+
+                        </div>
                     }
                     else
                     {
@@ -22,34 +49,139 @@
 
                 <div class="journal-content">
 
-                    <span class="date-label">
-                        @item.MemoryDate.ToString("dd MMMM yyyy").ToUpper()
-                        · @item.Category.ToUpper()
-                    </span>
+                    <!-- DATE AND FAVOURITE -->
+                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
 
+                        <span class="date-label">
+                            @item.MemoryDate.ToString("dd MMMM yyyy").ToUpper()
+                            · @item.Category.ToUpper()
+                        </span>
+
+                        <form asp-controller="Memories"
+                              asp-action="ToggleFavourite"
+                              asp-route-id="@item.Id"
+                              method="post">
+
+                            @Html.AntiForgeryToken()
+
+                            <button type="submit"
+                                    class="btn btn-sm @(item.IsFavourite ? "btn-danger" : "btn-outline-danger")"
+                                    title="@(item.IsFavourite ? "Remove from favourites" : "Add to favourites")"
+                                    style="font-size:22px; border-radius:50%; min-width:40px;">
+
+                                @(item.IsFavourite ? "♥" : "♡")
+
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                    <!-- MEMORY DETAILS -->
                     <h3>@item.Title</h3>
 
                     <p>
-                        @(item.Story.Length > 110
-                                            ? item.Story[..110] + "…"
-                                            : item.Story)
+                        @(story.Length > 110
+                                            ? story[..110] + "…"
+                                            : story)
                 </p>
 
-                        <div class="d-flex gap-2 mt-3">
+                        <!-- PHOTO COUNT -->
+                @if (photos.Count > 0)
+                        {
+                            <p class="small text-muted mb-2">
+                                📷 @photos.Count
+                                @(photos.Count == 1 ? "Photo" : "Photos")
+                            </p>
+                        }
 
-                            <a asp-action="Edit"
+                        <!-- VIEW, EDIT AND DELETE -->
+                        <div class="d-flex gap-2 mt-3 flex-wrap">
+
+                            <a asp-controller="Memories"
+                               asp-action="Details"
+                               asp-route-id="@item.Id"
+                               class="form-link">
+                                View
+                            </a>
+
+                            <a asp-controller="Memories"
+                               asp-action="Edit"
                                asp-route-id="@item.Id"
                                class="form-link">
                                 Edit
                             </a>
 
-                            <a asp-action="Delete"
+                            <a asp-controller="Memories"
+                               asp-action="Delete"
                                asp-route-id="@item.Id"
                                class="form-link text-danger">
                                 Delete
                             </a>
 
                         </div>
+
+                        <hr />
+
+                        <!-- MEMORY SHARING -->
+                        @if (item.IsShared && item.ShareToken.HasValue)
+                        {
+                            <p class="small text-success mb-2">
+                                <strong>✓ This memory is shared</strong>
+                            </p>
+
+                            var shareUrl = Url.Action(
+                            "Shared",
+                            "Memories",
+                            new { shareToken = item.ShareToken.Value },
+                            Context.Request.Scheme
+                            );
+
+                            <div class="input-group input-group-sm mb-2">
+
+                                <input type="text"
+                                       class="form-control share-link-input"
+                                       value="@shareUrl"
+                                       readonly />
+
+                                <button type="button"
+                                        class="btn btn-outline-success"
+                                        onclick="copyShareLink(this)">
+                                    Copy Link
+                                </button>
+
+                            </div>
+
+                            <form asp-controller="Memories"
+                                  asp-action="DisableSharing"
+                                  asp-route-id="@item.Id"
+                                  method="post">
+
+                                @Html.AntiForgeryToken()
+
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger w-100">
+                                    Disable Sharing
+                                </button>
+
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-controller="Memories"
+                                  asp-action="EnableSharing"
+                                  asp-route-id="@item.Id"
+                                  method="post">
+
+                                @Html.AntiForgeryToken()
+
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-success w-100">
+                                    🔗 Share Memory
+                                </button>
+
+                            </form>
+                        }
 
                     </div>
 
@@ -67,3 +199,26 @@ else
         <p>Try another search or select a different category.</p>
     </div>
 }
+
+<script>
+    function openMemoryDetails(event, url) {
+
+        // Do not navigate when clicking buttons, links, forms or inputs.
+        if (event.target.closest('a, button, form, input, textarea, select')) {
+            return;
+        }
+
+        window.location.href = url;
+    }
+</script>
+
+<style>
+    .memory-clickable-card {
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+        .memory-clickable-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+        }
+</style>

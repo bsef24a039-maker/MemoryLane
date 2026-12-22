@@ -1,0 +1,174 @@
+﻿@model IEnumerable<MemoryLane_D2_MVC.Models.Memory>
+
+@{
+    ViewData["Title"] = "My Favourites";
+}
+
+<style>
+    .favourite-photo-gallery {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 10px;
+        background: #f8efdf;
+        scrollbar-width: thin;
+        scrollbar-color: #b8a58b #f8efdf;
+    }
+
+    .favourite-photo {
+        flex: 0 0 100%;
+        width: 100%;
+        height: 210px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 2px solid #e4d9c8;
+    }
+
+    .favourite-photo-gallery:has(.favourite-photo:nth-child(2))
+    .favourite-photo {
+        flex: 0 0 78%;
+        width: 78%;
+    }
+
+    .favourite-photo-gallery::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .favourite-photo-gallery::-webkit-scrollbar-track {
+        background: #f8efdf;
+    }
+
+    .favourite-photo-gallery::-webkit-scrollbar-thumb {
+        background: #b8a58b;
+        border-radius: 10px;
+    }
+</style>
+
+<div class="container py-5">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="section-title">♥ My Favourites</h1>
+            <p class="muted mb-0">
+                Your most precious memories, all in one place.
+            </p>
+        </div>
+
+        <a asp-controller="Memories"
+           asp-action="Index"
+           class="btn btn-outline-forest">
+            Back to My Memories
+        </a>
+    </div>
+
+    @if (Model.Any())
+    {
+        <div class="row g-4">
+
+            @foreach (var memory in Model)
+            {
+                var photos = memory.Photos?
+                .Select(p => p.ImagePath)
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .ToList() ?? new List<string>();
+
+                if (!string.IsNullOrWhiteSpace(memory.ImagePath) &&
+                !photos.Contains(memory.ImagePath))
+                {
+                    photos.Insert(0, memory.ImagePath);
+                }
+
+                <div class="col-md-4">
+
+                    <article class="journal-card">
+
+                        @if (photos.Any())
+                        {
+                            <div class="favourite-photo-gallery">
+
+                                @foreach (var photo in photos)
+                                {
+                                    <img src="@Url.Content(photo)"
+                                         alt="@memory.Title"
+                                         class="favourite-photo" />
+                                }
+
+                            </div>
+                        }
+
+                        <div class="journal-content">
+
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h3>@memory.Title</h3>
+                                <span class="text-danger fs-3">♥</span>
+                            </div>
+
+                            <p class="date-label">
+                                @memory.MemoryDate.ToString("dd MMMM yyyy")
+                            </p>
+
+                            <p>@memory.Story</p>
+
+                            <span class="badge bg-light text-dark">
+                                @memory.Category
+                            </span>
+
+                            @if (!string.IsNullOrWhiteSpace(memory.Place))
+                            {
+                                <p class="muted mt-2">
+                                    📍 @memory.Place
+                                </p>
+                            }
+
+                            @if (photos.Any())
+                            {
+                                <p class="small text-muted mt-2">
+                                    📷 @photos.Count
+                                    @(photos.Count == 1 ? "Photo" : "Photos")
+                                </p>
+                            }
+
+                            <div class="d-flex gap-2 mt-3 flex-wrap">
+
+                                <a asp-action="Edit"
+                                   asp-route-id="@memory.Id"
+                                   class="form-link">
+                                    Edit
+                                </a>
+
+                                <form asp-action="ToggleFavourite"
+                                      asp-route-id="@memory.Id"
+                                      method="post">
+
+                                    @Html.AntiForgeryToken()
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger">
+                                        ♥ Remove Favourite
+                                    </button>
+                                </form>
+
+                            </div>
+
+                        </div>
+                    </article>
+
+                </div>
+            }
+
+        </div>
+    }
+    else
+    {
+        <div class="feature-paper text-center py-5">
+            <h3>No Favourite Memories Yet</h3>
+            <p>Add memories to your favourites using the heart button.</p>
+
+            <a asp-action="Index"
+               class="btn btn-terracotta mt-2">
+                Explore My Memories
+            </a>
+        </div>
+    }
+
+</div>

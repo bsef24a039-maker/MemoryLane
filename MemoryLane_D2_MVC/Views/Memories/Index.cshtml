@@ -2,22 +2,555 @@
 
 @{
     ViewData["Title"] = "My Memories";
+
+    var flashbacks = ViewBag.OnThisDayMemories as IEnumerable<Memory>
+        ?? Enumerable.Empty<Memory>();
+
+    var flashbackList = flashbacks.ToList();
 }
+
+<style>
+    /* =====================================
+           ON THIS DAY - SCRAPBOOK DESIGN
+        ===================================== */
+
+    .flashback-section {
+        margin: 22px 0;
+        padding: 30px 20px 25px;
+        border-radius: 22px;
+        background: radial-gradient(circle at 8% 12%, rgba(255,255,255,.8), transparent 30%), linear-gradient(135deg, #f8edda, #eee0c9, #faf1e4);
+        border: 1px solid #e5d4b9;
+        box-shadow: 0 10px 30px rgba(93,69,42,.08);
+        overflow: hidden;
+        position: relative;
+    }
+
+    .flashback-heading {
+        text-align: center;
+        margin-bottom: 27px;
+    }
+
+        .flashback-heading .small-heading {
+            color: #a47a55;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            margin-bottom: 7px;
+        }
+
+    .flashback-title {
+        font-family: 'Playfair Display', serif;
+        color: #435747;
+        font-size: 29px;
+        margin: 5px 0;
+    }
+
+    .flashback-subtitle {
+        color: #8d775e;
+        font-size: 12px;
+    }
+
+    /* CAROUSEL */
+
+    .flashback-viewport {
+        width: 100%;
+        max-width: 1000px;
+        overflow: hidden;
+        margin: 0 auto;
+        padding: 12px 5px 20px;
+    }
+
+    .flashback-track {
+        display: flex;
+        align-items: stretch;
+        gap: 18px;
+        transition: transform .5s ease-in-out;
+        will-change: transform;
+    }
+
+    /* POLAROID MEMORY CARD */
+
+    .flashback-card {
+        flex: 0 0 calc((100% - 36px) / 3);
+        min-width: 0;
+        position: relative;
+        padding: 10px 10px 16px;
+        background: #fffdf7;
+        border: 1px solid #eee4d5;
+        border-radius: 5px;
+        box-shadow: 0 5px 10px rgba(75,55,35,.08), 0 15px 25px rgba(75,55,35,.12);
+        transition: transform .35s ease, box-shadow .35s ease;
+        cursor: pointer;
+    }
+
+        .flashback-card:nth-child(odd) {
+            transform: rotate(-1deg);
+        }
+
+        .flashback-card:nth-child(even) {
+            transform: rotate(1.2deg);
+        }
+
+        .flashback-card:hover {
+            transform: translateY(-9px) rotate(0deg) scale(1.025);
+            box-shadow: 0 17px 30px rgba(75,55,35,.2);
+            z-index: 2;
+        }
+
+        .flashback-card:focus-visible {
+            outline: 3px solid #8b6045;
+            outline-offset: 4px;
+        }
+
+    /* DECORATIVE TAPE */
+
+    .flashback-tape {
+        position: absolute;
+        width: 68px;
+        height: 19px;
+        top: -9px;
+        left: 50%;
+        transform: translateX(-50%) rotate(-3deg);
+        background: rgba(210,179,132,.65);
+        z-index: 3;
+        border-left: 1px dashed rgba(255,255,255,.5);
+        border-right: 1px dashed rgba(255,255,255,.5);
+    }
+
+    .flashback-card:nth-child(even) .flashback-tape {
+        transform: translateX(-50%) rotate(4deg);
+        background: rgba(190,160,150,.55);
+    }
+
+    /* PHOTO */
+
+    .flashback-image-wrap {
+        position: relative;
+        width: 100%;
+        height: 185px;
+        overflow: hidden;
+        background: #e8dcc9;
+        border: 1px solid #eee4d5;
+    }
+
+    .flashback-image {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+        transition: transform .6s ease;
+    }
+
+    .flashback-card:hover .flashback-image {
+        transform: scale(1.08);
+    }
+
+    .flashback-placeholder {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        color: #80684e;
+    }
+
+        .flashback-placeholder span {
+            font-size: 42px;
+        }
+
+        .flashback-placeholder p {
+            font-family: 'Playfair Display', serif;
+            font-size: 13px;
+            margin-top: 6px;
+        }
+
+    .flashback-year {
+        position: absolute;
+        top: 9px;
+        left: 9px;
+        padding: 5px 11px;
+        background: rgba(255,253,248,.95);
+        color: #80533f;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+        box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    }
+
+    /* CARD CAPTION */
+
+    .flashback-content {
+        padding: 13px 5px 0;
+        text-align: center;
+    }
+
+        .flashback-content h4 {
+            font-family: 'Playfair Display', serif;
+            color: #435747;
+            font-size: 17px;
+            margin-bottom: 5px;
+        }
+
+    .flashback-date {
+        font-size: 11px;
+        color: #a07858;
+        margin-bottom: 8px;
+    }
+
+    .flashback-story {
+        font-family: 'Caveat', cursive;
+        font-size: 17px;
+        line-height: 1.25;
+        color: #77634f;
+        margin-bottom: 7px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .flashback-place {
+        font-size: 10px;
+        color: #967a5e;
+        margin-bottom: 0;
+    }
+
+    .flashback-caption-decoration {
+        color: #bd9871;
+        font-size: 13px;
+        margin-top: 5px;
+    }
+
+    /* CONTROLS */
+
+    .flashback-controls {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 13px;
+        margin-top: 12px;
+    }
+
+    .flashback-control-btn {
+        width: 35px;
+        height: 35px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        border: 1px solid #cbb79b;
+        background: #fffdf8;
+        color: #435747;
+        font-size: 17px;
+        cursor: pointer;
+        transition: all .3s ease;
+    }
+
+        .flashback-control-btn:hover {
+            background: #435747;
+            color: white;
+            transform: scale(1.1);
+        }
+
+    .flashback-counter {
+        min-width: 45px;
+        text-align: center;
+        color: #806b53;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .flashback-dots {
+        display: flex;
+        justify-content: center;
+        gap: 7px;
+        margin-top: 12px;
+    }
+
+    .flashback-dot {
+        width: 7px;
+        height: 7px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: #cbb99f;
+        cursor: pointer;
+        transition: all .3s ease;
+    }
+
+        .flashback-dot.active {
+            width: 19px;
+            border-radius: 10px;
+            background: #8b6045;
+        }
+
+    /* EMPTY STATE */
+
+    .flashback-empty {
+        text-align: center;
+        padding: 25px 10px;
+    }
+
+    .flashback-empty-icon {
+        font-size: 40px;
+    }
+
+    .flashback-empty h5 {
+        font-family: 'Playfair Display', serif;
+        color: #435747;
+        font-size: 17px;
+        margin-top: 10px;
+    }
+
+    .flashback-empty p {
+        color: #8d775e;
+        font-size: 12px;
+    }
+
+    /* RESPONSIVE */
+
+    @@media (max-width: 768px) {
+        .flashback-card {
+            flex: 0 0 calc((100% - 18px) / 2);
+        }
+
+        .flashback-image-wrap {
+            height: 170px;
+        }
+    }
+
+    @@media (max-width: 576px) {
+        .flashback-section {
+            padding: 22px 12px;
+        }
+
+        .flashback-title {
+            font-size: 24px;
+        }
+
+        .flashback-card {
+            flex: 0 0 100%;
+        }
+
+        .flashback-image-wrap {
+            height: 210px;
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .flashback-track,
+        .flashback-card,
+        .flashback-image {
+            transition: none !important;
+        }
+    }
+</style>
 
 <main class="container dashboard-wrap">
 
-    <div class="welcome-strip">
-        <div>
-            <p class="small-heading">YOUR MEMORY JOURNAL</p>
-            <h1 class="section-title">Recently Remembered</h1>
-            <p class="mb-0 muted">Your collection of moments and stories.</p>
+    <!-- SUCCESS MESSAGE -->
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show mt-3"
+             role="alert">
+            @TempData["Message"]
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close">
+            </button>
+        </div>
+    }
+
+    <!-- GENERATED SHARE LINK -->
+    @if (TempData["ShareLink"] != null)
+    {
+        <div class="alert alert-success mt-3">
+            <h5>🔗 Your memory has been shared!</h5>
+
+            <p class="mb-2">
+                Copy this link and send it to anyone you want.
+            </p>
+
+            <div class="input-group">
+                <input type="text"
+                       id="generatedShareLink"
+                       class="form-control"
+                       value="@TempData["ShareLink"]"
+                       readonly />
+
+                <button type="button"
+                        id="copyGeneratedLink"
+                        class="btn btn-success"
+                        onclick="copyShareLink(this)">
+                    Copy Link
+                </button>
+            </div>
+        </div>
+    }
+
+    <!-- ON THIS DAY -->
+    <section class="flashback-section">
+
+        <div class="flashback-heading">
+            <p class="small-heading">
+                A JOURNEY THROUGH YOUR PAST
+            </p>
+
+            <h2 class="flashback-title">
+                ✨ On This Day
+            </h2>
+
+            <p class="flashback-subtitle mb-0">
+                Little moments from this day in previous years.
+            </p>
         </div>
 
-        <a asp-action="Create" class="btn btn-terracotta">
-            ＋ Add Memory
+        @if (flashbackList.Any())
+        {
+            <div class="flashback-viewport" id="flashbackViewport">
+
+                <div class="flashback-track" id="flashbackTrack">
+
+                    @foreach (var memory in flashbackList)
+                    {
+                        <div class="flashback-card"
+                             onclick="openFlashbackDetails(event, '@Url.Action("Details", "Memories", new { id = memory.Id })')"
+                             onkeydown="handleFlashbackKeydown(event, '@Url.Action("Details", "Memories", new { id = memory.Id })')"
+                             role="link"
+                             tabindex="0"
+                             title="Click to view this memory">
+
+                            <div class="flashback-tape"></div>
+
+                            <div class="flashback-image-wrap">
+
+                                @if (!string.IsNullOrEmpty(memory.ImagePath))
+                                {
+                                    <img src="@memory.ImagePath"
+                                         class="flashback-image"
+                                         alt="@memory.Title" />
+                                }
+                                else
+                                {
+                                    <div class="flashback-placeholder">
+                                        <span>📸</span>
+                                        <p>A moment worth remembering</p>
+                                    </div>
+                                }
+
+                                <span class="flashback-year">
+                                    ✨ @memory.MemoryDate.ToString("yyyy")
+                                </span>
+
+                            </div>
+
+                            <div class="flashback-content">
+
+                                <h4>@memory.Title</h4>
+
+                                <p class="flashback-date">
+                                    @memory.MemoryDate.ToString("MMMM dd, yyyy")
+                                </p>
+
+                                <p class="flashback-story">
+                                    @memory.Story
+                                </p>
+
+                                @if (!string.IsNullOrWhiteSpace(memory.Place))
+                                {
+                                    <p class="flashback-place">
+                                        📍 @memory.Place
+                                    </p>
+                                }
+
+                                <div class="flashback-caption-decoration">
+                                    ❧ A moment to treasure ❧
+                                </div>
+
+                            </div>
+
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+
+            <!-- CAROUSEL CONTROLS -->
+            <div class="flashback-controls">
+
+                <button type="button"
+                        class="flashback-control-btn"
+                        id="flashbackPrevious"
+                        aria-label="Previous memories">
+                    ‹
+                </button>
+
+                <button type="button"
+                        class="flashback-control-btn"
+                        id="flashbackPlayPause"
+                        aria-label="Pause slideshow">
+                    ❚❚
+                </button>
+
+                <span class="flashback-counter"
+                      id="flashbackCounter">
+                    1 / @flashbackList.Count
+                </span>
+
+                <button type="button"
+                        class="flashback-control-btn"
+                        id="flashbackNext"
+                        aria-label="Next memories">
+                    ›
+                </button>
+
+            </div>
+
+            <div class="flashback-dots" id="flashbackDots"></div>
+        }
+        else
+        {
+            <div class="flashback-empty">
+                <div class="flashback-empty-icon">📷</div>
+
+                <h5>No flashbacks for today</h5>
+
+                <p class="mb-0">
+                    Your memories from this date in previous years
+                    will appear here.
+                </p>
+            </div>
+        }
+
+    </section>
+
+    <!-- WELCOME SECTION -->
+    <div class="welcome-strip">
+
+        <div>
+            <p class="small-heading">YOUR MEMORY JOURNAL</p>
+
+            <h1 class="section-title">
+                Recently Remembered
+            </h1>
+
+            <p class="mb-0 muted">
+                Your collection of moments and stories.
+            </p>
+        </div>
+
+        <a asp-controller="Memories"
+           asp-action="Create"
+           class="btn btn-terracotta">
+            Add Memory
         </a>
+
     </div>
 
+    <!-- SEARCH AND CATEGORY FILTER -->
     <form id="searchForm" class="row g-2 mb-4">
 
         <div class="col-md-6">
@@ -42,6 +575,7 @@
                         @c
                     </option>
                 }
+
             </select>
         </div>
 
@@ -54,12 +588,12 @@
 
     </form>
 
-    <!-- AJAX results -->
+    <!-- MEMORY CARDS -->
     <div id="memoryResults">
-        <partial name="_MemoryList" model="Model" />
+        @await Html.PartialAsync("_MemoryList", Model)
     </div>
 
-    <!-- Recent Memories View Component -->
+    <!-- RECENT MEMORIES VIEW COMPONENT -->
     @await Component.InvokeAsync("RecentMemories")
 
 </main>
@@ -67,12 +601,479 @@
 @section Scripts {
 
     <script>
-        const searchForm = document.getElementById("searchForm");
-        const searchInput = document.getElementById("searchInput");
-        const categorySelect = document.getElementById("categorySelect");
-        const memoryResults = document.getElementById("memoryResults");
 
-        const searchUrl = '@Url.Action("SearchAjax", "Memories")';
+        // =====================================
+        // OPEN FLASHBACK MEMORY DETAILS
+        // =====================================
+
+        function openFlashbackDetails(event, url) {
+
+            window.location.href = url;
+        }
+
+        // Keyboard support: Enter or Space opens the memory.
+        function handleFlashbackKeydown(event, url) {
+
+            if (event.key === "Enter" || event.key === " ") {
+
+                event.preventDefault();
+
+                window.location.href = url;
+            }
+        }
+
+
+        // =====================================
+        // AUTOMATIC SNAPCHAT-STYLE FLASHBACKS
+        // =====================================
+
+        const flashbackTrack =
+            document.getElementById("flashbackTrack");
+
+        const flashbackViewport =
+            document.getElementById("flashbackViewport");
+
+        const previousButton =
+            document.getElementById("flashbackPrevious");
+
+        const nextButton =
+            document.getElementById("flashbackNext");
+
+        const playPauseButton =
+            document.getElementById("flashbackPlayPause");
+
+        const flashbackCounter =
+            document.getElementById("flashbackCounter");
+
+        const flashbackDotsContainer =
+            document.getElementById("flashbackDots");
+
+        let flashbackCards = [];
+
+        let originalCardCount = 0;
+        let flashbackPosition = 0;
+        let flashbackTimer = null;
+        let flashbackPlaying = true;
+        let flashbackHovered = false;
+
+        // Move to the next card every 2 seconds.
+        const flashbackDuration = 2000;
+
+
+        // =====================================
+        // RESPONSIVE CARD COUNT
+        // =====================================
+
+        function getVisibleCards() {
+
+            if (window.innerWidth <= 576) {
+                return 1;
+            }
+
+            if (window.innerWidth <= 768) {
+                return 2;
+            }
+
+            return 3;
+        }
+
+
+        // =====================================
+        // PREPARE CONTINUOUS CAROUSEL
+        // =====================================
+
+        function prepareFlashbackCards() {
+
+            if (!flashbackTrack) return;
+
+            flashbackTrack.querySelectorAll(".flashback-clone")
+                .forEach(function (clone) {
+                    clone.remove();
+                });
+
+            flashbackCards = Array.from(
+                flashbackTrack.querySelectorAll(
+                    ".flashback-card:not(.flashback-clone)"
+                )
+            );
+
+            originalCardCount = flashbackCards.length;
+
+            flashbackPosition = 0;
+
+            if (originalCardCount <= 1) {
+
+                showFlashbackGroup(false);
+                updateFlashbackDots();
+
+                return;
+            }
+
+            const numberOfClones = Math.min(
+                getVisibleCards(),
+                originalCardCount
+            );
+
+            for (let i = 0; i < numberOfClones; i++) {
+
+                const clone =
+                    flashbackCards[i].cloneNode(true);
+
+                clone.classList.add("flashback-clone");
+
+                flashbackTrack.appendChild(clone);
+            }
+
+            showFlashbackGroup(false);
+
+            updateFlashbackDots();
+        }
+
+
+        // =====================================
+        // CARD WIDTH AND GAP
+        // =====================================
+
+        function getCardStep() {
+
+            if (!flashbackTrack || flashbackCards.length === 0) {
+                return 0;
+            }
+
+            const cardWidth =
+                flashbackCards[0].getBoundingClientRect().width;
+
+            const gap =
+                parseFloat(
+                    window.getComputedStyle(
+                        flashbackTrack
+                    ).columnGap
+                ) || 0;
+
+            return cardWidth + gap;
+        }
+
+
+        // =====================================
+        // DOTS
+        // =====================================
+
+        function updateFlashbackDots() {
+
+            if (!flashbackDotsContainer) return;
+
+            flashbackDotsContainer.innerHTML = "";
+
+            for (let i = 0; i < originalCardCount; i++) {
+
+                const dot = document.createElement("button");
+
+                dot.type = "button";
+                dot.className = "flashback-dot";
+
+                dot.setAttribute(
+                    "aria-label",
+                    "Show memory " + (i + 1)
+                );
+
+                if (i === flashbackPosition % originalCardCount) {
+                    dot.classList.add("active");
+                }
+
+                dot.addEventListener("click", function () {
+
+                    flashbackPosition = i;
+
+                    showFlashbackGroup(true);
+
+                    restartFlashbackTimer();
+                });
+
+                flashbackDotsContainer.appendChild(dot);
+            }
+        }
+
+
+        // =====================================
+        // SHOW CURRENT CARD POSITION
+        // =====================================
+
+        function showFlashbackGroup(animate = true) {
+
+            if (!flashbackTrack || originalCardCount === 0) {
+                return;
+            }
+
+            flashbackTrack.style.transition = animate
+                ? "transform .5s ease-in-out"
+                : "none";
+
+            const offset =
+                flashbackPosition * getCardStep();
+
+            flashbackTrack.style.transform =
+                "translateX(-" + offset + "px)";
+
+            if (flashbackCounter) {
+
+                flashbackCounter.innerText =
+                    ((flashbackPosition % originalCardCount) + 1) +
+                    " / " + originalCardCount;
+            }
+
+            updateFlashbackDots();
+        }
+
+
+        // =====================================
+        // NEXT MEMORY
+        // =====================================
+
+        function nextFlashbackGroup() {
+
+            if (originalCardCount <= 1) return;
+
+            flashbackPosition++;
+
+            showFlashbackGroup(true);
+        }
+
+
+        // =====================================
+        // PREVIOUS MEMORY
+        // =====================================
+
+        function previousFlashbackGroup() {
+
+            if (originalCardCount <= 1) return;
+
+            if (flashbackPosition === 0) {
+
+                flashbackPosition = originalCardCount - 1;
+
+                showFlashbackGroup(false);
+            }
+            else {
+
+                flashbackPosition--;
+
+                showFlashbackGroup(true);
+            }
+        }
+
+
+        // =====================================
+        // SEAMLESS LOOP
+        // =====================================
+
+        if (flashbackTrack) {
+
+            flashbackTrack.addEventListener(
+                "transitionend",
+                function (event) {
+
+                    if (event.propertyName !== "transform") {
+                        return;
+                    }
+
+                    if (flashbackPosition >= originalCardCount) {
+
+                        flashbackPosition = 0;
+
+                        showFlashbackGroup(false);
+                    }
+                }
+            );
+        }
+
+
+        // =====================================
+        // AUTO PLAY TIMER
+        // =====================================
+
+        function stopFlashbackTimer() {
+
+            if (flashbackTimer) {
+
+                clearInterval(flashbackTimer);
+
+                flashbackTimer = null;
+            }
+        }
+
+        function startFlashbackTimer() {
+
+            stopFlashbackTimer();
+
+            if (
+                !flashbackPlaying ||
+                flashbackHovered ||
+                originalCardCount <= 1
+            ) {
+                return;
+            }
+
+            flashbackTimer = setInterval(function () {
+
+                nextFlashbackGroup();
+
+            }, flashbackDuration);
+        }
+
+        function restartFlashbackTimer() {
+
+            if (flashbackPlaying && !flashbackHovered) {
+                startFlashbackTimer();
+            }
+        }
+
+
+        // =====================================
+        // PAUSE ON HOVER
+        // =====================================
+
+        if (flashbackViewport) {
+
+            flashbackViewport.addEventListener(
+                "mouseenter",
+                function () {
+
+                    flashbackHovered = true;
+
+                    stopFlashbackTimer();
+                }
+            );
+
+            flashbackViewport.addEventListener(
+                "mouseleave",
+                function () {
+
+                    flashbackHovered = false;
+
+                    startFlashbackTimer();
+                }
+            );
+        }
+
+
+        // =====================================
+        // INITIALIZE
+        // =====================================
+
+        if (flashbackTrack) {
+
+            prepareFlashbackCards();
+
+            startFlashbackTimer();
+        }
+
+
+        // =====================================
+        // NEXT BUTTON
+        // =====================================
+
+        if (nextButton) {
+
+            nextButton.addEventListener("click", function () {
+
+                nextFlashbackGroup();
+
+                restartFlashbackTimer();
+            });
+        }
+
+
+        // =====================================
+        // PREVIOUS BUTTON
+        // =====================================
+
+        if (previousButton) {
+
+            previousButton.addEventListener("click", function () {
+
+                previousFlashbackGroup();
+
+                restartFlashbackTimer();
+            });
+        }
+
+
+        // =====================================
+        // PLAY / PAUSE
+        // =====================================
+
+        if (playPauseButton) {
+
+            playPauseButton.addEventListener("click", function () {
+
+                flashbackPlaying = !flashbackPlaying;
+
+                if (flashbackPlaying) {
+
+                    playPauseButton.innerText = "❚❚";
+
+                    playPauseButton.setAttribute(
+                        "aria-label",
+                        "Pause slideshow"
+                    );
+
+                    startFlashbackTimer();
+                }
+                else {
+
+                    playPauseButton.innerText = "▶";
+
+                    playPauseButton.setAttribute(
+                        "aria-label",
+                        "Play slideshow"
+                    );
+
+                    stopFlashbackTimer();
+                }
+            });
+        }
+
+
+        // =====================================
+        // RESPONSIVE RESIZE
+        // =====================================
+
+        let resizeTimer;
+
+        window.addEventListener("resize", function () {
+
+            clearTimeout(resizeTimer);
+
+            resizeTimer = setTimeout(function () {
+
+                stopFlashbackTimer();
+
+                prepareFlashbackCards();
+
+                startFlashbackTimer();
+
+            }, 200);
+        });
+
+
+        // =====================================
+        // AJAX SEARCH
+        // =====================================
+
+        const searchForm =
+            document.getElementById("searchForm");
+
+        const searchInput =
+            document.getElementById("searchInput");
+
+        const categorySelect =
+            document.getElementById("categorySelect");
+
+        const memoryResults =
+            document.getElementById("memoryResults");
+
+        const searchUrl =
+            '@Url.Action("SearchAjax", "Memories")';
 
         let searchTimer;
 
@@ -84,6 +1085,7 @@
             params.append("category", categorySelect.value);
 
             try {
+
                 const response = await fetch(
                     searchUrl + "?" + params.toString()
                 );
@@ -95,19 +1097,24 @@
                 const html = await response.text();
 
                 memoryResults.innerHTML = html;
+
             }
             catch (error) {
+
                 memoryResults.innerHTML =
                     '<p class="text-danger text-center">Something went wrong. Please try again.</p>';
             }
         }
 
         searchForm.addEventListener("submit", function (event) {
+
             event.preventDefault();
+
             loadMemories();
         });
 
         searchInput.addEventListener("input", function () {
+
             clearTimeout(searchTimer);
 
             searchTimer = setTimeout(function () {
@@ -118,5 +1125,62 @@
         categorySelect.addEventListener("change", function () {
             loadMemories();
         });
+
+
+        // =====================================
+        // COPY SHARE LINK
+        // =====================================
+
+        window.copyShareLink = async function (button) {
+
+            let input;
+
+            if (button.id === "copyGeneratedLink") {
+                input = document.getElementById("generatedShareLink");
+            }
+            else {
+                input = button.closest(".input-group")
+                    ?.querySelector(".share-link-input");
+            }
+
+            if (!input || !input.value.trim()) {
+                alert("Share link not found!");
+                return;
+            }
+
+            input.focus();
+            input.select();
+            input.setSelectionRange(0, input.value.length);
+
+            const originalText = button.innerText;
+
+            try {
+
+                await navigator.clipboard.writeText(input.value);
+
+                button.innerText = "✓ Copied!";
+
+            }
+            catch (error) {
+
+                const copied = document.execCommand("copy");
+
+                if (copied) {
+                    button.innerText = "✓ Copied!";
+                }
+                else {
+                    alert(
+                        "Please copy this link manually:\n\n" +
+                        input.value
+                    );
+                    return;
+                }
+            }
+
+            setTimeout(function () {
+                button.innerText = originalText;
+            }, 2000);
+        };
+
     </script>
 }

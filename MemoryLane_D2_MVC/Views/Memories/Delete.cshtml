@@ -1,3 +1,83 @@
-@model Memory
-@{ ViewData["Title"] = "Delete Memory"; }
-<main class="container dashboard-wrap"><section class="account-card mx-auto"><h1 class="section-title">Delete this memory?</h1><p>Are you sure you want to delete <strong>@Model.Title</strong>? This cannot be undone.</p><form asp-action="Delete" method="post"><input type="hidden" name="id" value="@Model.Id"><button class="btn btn-danger">Delete permanently</button> <a asp-action="Index" class="btn btn-outline-forest">Cancel</a></form></section></main>
+@model MemoryLane_D2_MVC.Models.Memory
+
+@{
+    ViewData["Title"] = "Delete Memory";
+}
+
+<div class="memory-create-page">
+    <section class="memory-create-card">
+
+        <div class="memory-create-heading">
+            <p class="small-heading">MEMORY MANAGEMENT</p>
+            <h1>Delete Memory?</h1>
+            <p>Are you sure you want to remove this special moment?</p>
+        </div>
+
+        <div class="mb-4">
+
+            @if (!string.IsNullOrWhiteSpace(Model.ImagePath))
+            {
+                <div class="text-center mb-4">
+                    <img src="@Url.Content(Model.ImagePath)"
+                         alt="@Model.Title"
+                         style="width:100%; max-height:250px; object-fit:cover; border-radius:12px;" />
+                </div>
+            }
+
+            <h4>@Model.Title</h4>
+
+            <p class="text-muted">
+                @Model.MemoryDate.ToString("dd MMMM yyyy")
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(Model.Story))
+            {
+                <p>@Model.Story</p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.Category))
+            {
+                <span class="badge bg-success">@Model.Category</span>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.Place))
+            {
+                <p class="mt-2 text-muted">
+                    <strong>Place:</strong> @Model.Place
+                </p>
+            }
+
+        </div>
+
+        <div class="alert alert-warning">
+            <strong>Warning:</strong>
+            Deleting this memory cannot be undone.
+        </div>
+
+        <form asp-controller="Memories"
+              asp-action="Delete"
+              asp-route-id="@Model.Id"
+              method="post">
+
+            <input type="hidden" name="id" value="@Model.Id" />
+
+            @Html.AntiForgeryToken()
+
+            <div class="memory-create-actions">
+
+                <button type="submit" class="btn btn-danger">
+                    Delete Permanently
+                </button>
+
+                <a asp-controller="Memories"
+                   asp-action="Index"
+                   class="btn btn-outline-forest">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+</div>

@@ -1,9 +1,257 @@
-@model Memory
-@{ ViewData["Title"] = "Add a Memory"; }
-<main class="account-area"><section class="account-card" style="max-width:650px"><p class="small-heading">SAVE A LITTLE TREASURE</p><h1 class="section-title">Add a Memory</h1><form asp-action="Create" method="post" enctype="multipart/form-data"><div asp-validation-summary="ModelOnly" class="text-danger"></div>
-<div class="mb-3"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control"><span asp-validation-for="Title" class="text-danger"></span></div>
-<div class="mb-3"><label asp-for="Story" class="form-label"></label><textarea asp-for="Story" class="form-control" rows="4"></textarea><span asp-validation-for="Story" class="text-danger"></span></div>
-<div class="row"><div class="col-md-6 mb-3"><label asp-for="MemoryDate" class="form-label"></label><input asp-for="MemoryDate" type="date" class="form-control"></div><div class="col-md-6 mb-3"><label asp-for="Category" class="form-label"></label><select asp-for="Category" class="form-select"><option>Daily Life</option><option>Travel</option><option>Family</option><option>Friends</option><option>Celebration</option><option>Achievement</option></select></div></div>
-<div class="mb-3"><label asp-for="Place" class="form-label"></label><input asp-for="Place" class="form-control"></div><div class="mb-3"><label class="form-label">Photo (JPG, PNG, WEBP; max 5 MB)</label><input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" class="form-control"></div>
-<button class="btn btn-terracotta">Save Memory</button> <a asp-action="Index" class="btn btn-outline-forest">Cancel</a></form></section></main>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@model MemoryLane_D2_MVC.Models.Memory
+
+@{
+    ViewData["Title"] = "Add a Memory";
+}
+
+<div class="memory-create-page">
+    <section class="memory-create-card">
+
+        <div class="memory-create-heading">
+            <p class="small-heading">SAVE A LITTLE TREASURE</p>
+            <h1>Add a Memory</h1>
+            <p>Keep your beautiful moments safe in one place.</p>
+        </div>
+
+        <form asp-controller="Memories"
+              asp-action="Create"
+              method="post"
+              enctype="multipart/form-data">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="Title" class="form-label"></label>
+                <input asp-for="Title" class="form-control" />
+                <span asp-validation-for="Title"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Story" class="form-label"></label>
+                <textarea asp-for="Story"
+                          class="form-control"
+                          rows="4"></textarea>
+                <span asp-validation-for="Story"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="MemoryDate"
+                           class="form-label"></label>
+                    <input asp-for="MemoryDate"
+                           type="date"
+                           class="form-control" />
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Category"
+                           class="form-label"></label>
+                    <select asp-for="Category"
+                            class="form-select">
+                        <option>Daily Life</option>
+                        <option>Travel</option>
+                        <option>Family</option>
+                        <option>Friends</option>
+                        <option>Celebration</option>
+                        <option>Achievement</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Place" class="form-label"></label>
+                <input asp-for="Place" class="form-control" />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="AlbumId"
+                       class="form-label">Choose Album</label>
+
+                <select asp-for="AlbumId" class="form-select">
+                    <option value="">No Album</option>
+
+                    @if (ViewBag.Albums != null)
+                    {
+                        foreach (var album in ViewBag.Albums)
+                        {
+                            <option value="@album.Id">
+                                @album.Name
+                            </option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Add Photos</label>
+
+                <p class="text-muted small">
+                    Select multiple JPG, PNG or WEBP images.
+                    Each image can be up to 5 MB.
+                    Use the × button to remove a selected photo.
+                </p>
+
+                <input type="file"
+                       id="memoryPhotos"
+                       name="photos"
+                       accept=".jpg,.jpeg,.png,.webp"
+                       class="form-control"
+                       multiple />
+
+                <div id="photoPreview" class="row g-3 mt-2"></div>
+            </div>
+
+            <div class="memory-create-actions">
+                <button type="submit" class="btn btn-terracotta">
+                    Save Memory
+                </button>
+
+                <a asp-controller="Memories"
+                   asp-action="Index"
+                   class="btn btn-outline-forest">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+    </section>
+</div>
+
+<style>
+    .photo-preview-card {
+        position: relative;
+    }
+
+        .photo-preview-card img {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            border-radius: 12px;
+            border: 2px solid #e4d9c8;
+        }
+
+    .remove-photo-button {
+        position: absolute;
+        top: 6px;
+        right: 12px;
+        width: 28px;
+        height: 28px;
+        border: none;
+        border-radius: 50%;
+        background: #a33c32;
+        color: white;
+        font-size: 20px;
+        line-height: 24px;
+        cursor: pointer;
+    }
+</style>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const photoInput = document.getElementById("memoryPhotos");
+            const preview = document.getElementById("photoPreview");
+
+            let selectedFiles = [];
+
+            photoInput.addEventListener("change", function () {
+
+                const newFiles = Array.from(photoInput.files);
+                const allowedExtensions = ["jpg", "jpeg", "png", "webp"];
+
+                for (const file of newFiles) {
+
+                    const extension = file.name
+                        .split(".")
+                        .pop()
+                        .toLowerCase();
+
+                    if (!allowedExtensions.includes(extension)) {
+                        alert("Only JPG, PNG and WEBP images are allowed.");
+                        photoInput.value = "";
+                        selectedFiles = [];
+                        renderPreviews();
+                        return;
+                    }
+
+                    if (file.size > 5 * 1024 * 1024) {
+                        alert(file.name + " exceeds the 5 MB limit.");
+                        photoInput.value = "";
+                        selectedFiles = [];
+                        renderPreviews();
+                        return;
+                    }
+                }
+
+                selectedFiles = selectedFiles.concat(newFiles);
+
+                updateFileInput();
+                renderPreviews();
+            });
+
+            function updateFileInput() {
+
+                const dataTransfer = new DataTransfer();
+
+                selectedFiles.forEach(function (file) {
+                    dataTransfer.items.add(file);
+                });
+
+                photoInput.files = dataTransfer.files;
+            }
+
+            function renderPreviews() {
+
+                preview.innerHTML = "";
+
+                selectedFiles.forEach(function (file, index) {
+
+                    const column = document.createElement("div");
+                    column.className = "col-6 col-md-4 photo-preview-card";
+
+                    const image = document.createElement("img");
+                    image.alt = file.name;
+
+                    const removeButton = document.createElement("button");
+                    removeButton.type = "button";
+                    removeButton.className = "remove-photo-button";
+                    removeButton.textContent = "×";
+                    removeButton.title = "Remove this photo";
+
+                    removeButton.addEventListener("click", function () {
+
+                        selectedFiles.splice(index, 1);
+
+                        updateFileInput();
+                        renderPreviews();
+                    });
+
+                    const caption = document.createElement("p");
+                    caption.textContent = file.name;
+                    caption.className = "small text-muted mt-1";
+                    caption.style.wordBreak = "break-word";
+
+                    const reader = new FileReader();
+
+                    reader.onload = function (event) {
+                        image.src = event.target.result;
+                    };
+
+                    reader.readAsDataURL(file);
+
+                    column.appendChild(image);
+                    column.appendChild(removeButton);
+                    column.appendChild(caption);
+
+                    preview.appendChild(column);
+                });
+            }
+        });
+    </script>
+}

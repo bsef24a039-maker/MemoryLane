@@ -1,0 +1,425 @@
+﻿@model IEnumerable<MemoryLane_D2_MVC.Models.Memory>
+
+@{
+    ViewData["Title"] = "Memory Timeline";
+
+    var memories = Model
+        .OrderByDescending(m => m.MemoryDate)
+        .ThenByDescending(m => m.CreatedAt)
+        .ToList();
+}
+
+<style>
+    .timeline-page {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 30px 20px;
+    }
+
+    .timeline-heading {
+        text-align: center;
+        margin-bottom: 40px;
+    }
+
+        .timeline-heading h1 {
+            color: #76552e;
+            font-family: Georgia, serif;
+            font-size: 34px;
+            font-weight: bold;
+        }
+
+        .timeline-heading p {
+            color: #897b69;
+        }
+
+        .timeline-heading .btn-warning {
+            background: #ad7157;
+            border-color: #ad7157;
+            color: white;
+        }
+
+            .timeline-heading .btn-warning:hover {
+                background: #925b43;
+                border-color: #925b43;
+                color: white;
+            }
+
+    .timeline-content {
+        max-width: 780px;
+        margin: 0 auto;
+    }
+
+    .timeline-year {
+        color: #805c2e;
+        font-family: Georgia, serif;
+        font-size: 32px;
+        font-weight: bold;
+        text-align: left;
+        margin: 30px 0 20px;
+        padding-left: 12px;
+    }
+
+    .timeline-list {
+        position: relative;
+        margin-left: 12px;
+        padding-left: 28px;
+        border-left: 2px solid #d8bd8b;
+    }
+
+    .timeline-item {
+        position: relative;
+        margin-bottom: 30px;
+    }
+
+        .timeline-item::before {
+            content: "";
+            position: absolute;
+            left: -37px;
+            top: 18px;
+            width: 13px;
+            height: 13px;
+            background: #b18a4e;
+            border: 3px solid #fff8eb;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px #d8bd8b;
+        }
+
+    .timeline-date {
+        color: #8b6735;
+        font-family: Georgia, serif;
+        font-size: 15px;
+        font-weight: 600;
+        text-align: center;
+        margin-bottom: 10px;
+    }
+
+    /* Double-shaded scrapbook memory card */
+    .timeline-card {
+        position: relative;
+        background: linear-gradient( 135deg, #fffaf0 0%, #f8ecd9 55%, #f1dfc3 100% );
+        border: 1px solid #d9bd91;
+        border-radius: 17px;
+        padding: 16px;
+        width: 100%;
+        max-width: 570px;
+        margin: 0 auto;
+        box-shadow: 0 3px 6px rgba(105, 75, 39, 0.08), 0 8px 18px rgba(105, 75, 39, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -3px 8px rgba(180, 140, 85, 0.08);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+        /* Decorative inner border */
+        .timeline-card::before {
+            content: "";
+            position: absolute;
+            inset: 5px;
+            border: 1px solid rgba(190, 151, 98, 0.25);
+            border-radius: 12px;
+            pointer-events: none;
+        }
+
+        .timeline-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 5px 10px rgba(105, 75, 39, 0.10), 0 13px 25px rgba(105, 75, 39, 0.19), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        }
+
+    /* Photo gallery */
+    .timeline-photo-gallery {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+        .timeline-photo-gallery.single-photo {
+            grid-template-columns: 1fr;
+        }
+
+    .timeline-photo {
+        display: block;
+        width: 100%;
+        height: 230px;
+        object-fit: cover;
+        border-radius: 11px;
+        border: 2px solid #e5d0ad;
+        box-shadow: 0 3px 9px rgba(90, 62, 32, 0.12);
+        transition: transform 0.25s ease;
+    }
+
+        .timeline-photo:hover {
+            transform: scale(1.015);
+        }
+
+    .timeline-title {
+        color: #59442d;
+        font-family: Georgia, serif;
+        font-size: 22px;
+        font-weight: bold;
+        margin: 10px 0;
+    }
+
+    .timeline-story {
+        color: #74614b;
+        white-space: pre-line;
+        line-height: 1.6;
+        font-size: 14px;
+        margin: 6px 0 10px;
+    }
+
+    .timeline-meta {
+        color: #8b7557;
+        font-size: 12px;
+        margin-top: 10px;
+    }
+
+    .timeline-card .btn {
+        border-radius: 8px;
+        padding: 5px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        margin-top: 10px;
+        margin-right: 5px;
+    }
+
+    .timeline-card .btn-outline-warning {
+        color: #986746;
+        border-color: #b98b62;
+    }
+
+        .timeline-card .btn-outline-warning:hover {
+            background: #ad7157;
+            border-color: #ad7157;
+            color: white;
+        }
+
+    .timeline-card .btn-outline-secondary {
+        color: #74695b;
+        border-color: #c9bba6;
+    }
+
+        .timeline-card .btn-outline-secondary:hover {
+            background: #897b69;
+            border-color: #897b69;
+            color: white;
+        }
+
+    .timeline-empty {
+        background: #fff8eb;
+        border: 1px dashed #d8bd8b;
+        padding: 30px 20px;
+        border-radius: 15px;
+        text-align: center;
+        color: #897b69;
+        max-width: 570px;
+        margin: 0 auto;
+        box-shadow: 0 5px 15px rgba(105, 75, 39, 0.08);
+    }
+
+    @@media (max-width: 768px) {
+        .timeline-page {
+            padding: 25px 15px;
+        }
+
+        .timeline-content {
+            max-width: 100%;
+        }
+
+        .timeline-year {
+            font-size: 28px;
+        }
+
+        .timeline-card {
+            max-width: 100%;
+            padding: 13px;
+        }
+
+        .timeline-photo {
+            height: 190px;
+        }
+
+        .timeline-title {
+            font-size: 20px;
+        }
+    }
+
+    @@media (max-width: 480px) {
+        .timeline-heading h1 {
+            font-size: 27px;
+        }
+
+        .timeline-year {
+            font-size: 25px;
+        }
+
+        .timeline-card {
+            padding: 11px;
+        }
+
+        .timeline-photo {
+            height: 155px;
+        }
+
+        .timeline-photo-gallery {
+            gap: 7px;
+        }
+
+        .timeline-title {
+            font-size: 18px;
+        }
+
+        .timeline-story {
+            font-size: 13px;
+        }
+    }
+</style>
+
+<div class="timeline-page">
+
+    <div class="timeline-heading">
+
+        <p class="text-uppercase small">
+            Your Journey Through Time
+        </p>
+
+        <h1>A Journey Through Your Past</h1>
+
+        <p>
+            Every memory tells a story. Revisit your special moments through time.
+        </p>
+
+        <a asp-controller="Memories"
+           asp-action="Create"
+           class="btn btn-warning mt-2">
+            + Add New Memory
+        </a>
+
+        <a asp-controller="Memories"
+           asp-action="Index"
+           class="btn btn-outline-secondary mt-2">
+            Back to My Memories
+        </a>
+
+    </div>
+
+    @if (memories.Any())
+    {
+        <div class="timeline-content">
+
+            @foreach (var yearGroup in memories.GroupBy(m => m.MemoryDate.Year))
+            {
+                <h2 class="timeline-year">@yearGroup.Key</h2>
+
+                <div class="timeline-list">
+
+                    @foreach (var memory in yearGroup)
+                    {
+                        var photos = memory.Photos?
+                        .Select(p => p.ImagePath)
+                        .Where(p => !string.IsNullOrWhiteSpace(p))
+                        .ToList() ?? new List<string>();
+
+                        if (!string.IsNullOrWhiteSpace(memory.ImagePath)
+                        && !photos.Contains(memory.ImagePath))
+                        {
+                            photos.Insert(0, memory.ImagePath);
+                        }
+
+                        <div class="timeline-item">
+
+                            <div class="timeline-date">
+                                @memory.MemoryDate.ToString("dd MMMM yyyy")
+                            </div>
+
+                            <div class="timeline-card">
+
+                                @if (photos.Any())
+                                {
+                                    <div class="timeline-photo-gallery @(photos.Count == 1 ? "single-photo" : "")">
+
+                                        @foreach (var photo in photos)
+                                        {
+                                            <img src="@Url.Content(photo)"
+                                                 alt="@memory.Title"
+                                                 class="timeline-photo" />
+                                        }
+
+                                    </div>
+                                }
+
+                                <h3 class="timeline-title">
+                                    @memory.Title
+                                </h3>
+
+                                <div class="timeline-story">
+                                    @memory.Story
+                                </div>
+
+                                <div class="timeline-meta">
+
+                                    @if (!string.IsNullOrWhiteSpace(memory.Category))
+                                    {
+                                        <span>♡ @memory.Category</span>
+                                    }
+
+                                    @if (!string.IsNullOrWhiteSpace(memory.Place))
+                                    {
+                                        <span> | 📍 @memory.Place</span>
+                                    }
+
+                                    @if (photos.Any())
+                                    {
+                                        <span>
+                                            | 📷 @photos.Count
+                                            @(photos.Count == 1 ? "Photo" : "Photos")
+                                        </span>
+                                    }
+
+                                </div>
+
+                                <div>
+
+                                    <a asp-controller="Memories"
+                                       asp-action="Edit"
+                                       asp-route-id="@memory.Id"
+                                       class="btn btn-outline-warning">
+                                        Edit
+                                    </a>
+
+                                    <a asp-controller="Memories"
+                                       asp-action="Details"
+                                       asp-route-id="@memory.Id"
+                                       class="btn btn-outline-secondary">
+                                        View
+                                    </a>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+                    }
+
+                </div>
+            }
+
+        </div>
+    }
+    else
+    {
+        <div class="timeline-empty">
+
+            <h4>No Memories Yet ♡</h4>
+
+            <p>
+                Start saving your special moments to build your timeline.
+            </p>
+
+            <a asp-controller="Memories"
+               asp-action="Create"
+               class="btn btn-warning">
+                Create Your First Memory
+            </a>
+
+        </div>
+    }
+
+</div>

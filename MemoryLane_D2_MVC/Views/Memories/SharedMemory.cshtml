@@ -1,0 +1,101 @@
+﻿@model MemoryLane_D2_MVC.Models.Memory
+
+@{
+    ViewData["Title"] = "Shared Memory";
+    Layout = "_Layout";
+
+    var photos = Model?.Photos?
+        .Select(p => p.ImagePath)
+        .Where(p => !string.IsNullOrWhiteSpace(p))
+        .ToList() ?? new List<string>();
+
+    // Include the old single photo if it is not already in Photos.
+    if (Model != null &&
+        !string.IsNullOrWhiteSpace(Model.ImagePath) &&
+        !photos.Contains(Model.ImagePath))
+    {
+        photos.Insert(0, Model.ImagePath);
+    }
+}
+
+<div class="container py-5">
+
+    <div class="text-center mb-5">
+        <h1 style="font-family: 'Playfair Display', serif; color: #435747;">
+            ❧ A Memory Shared With You
+        </h1>
+
+        <p class="text-muted">
+            Someone special wanted to share this moment with you.
+        </p>
+    </div>
+
+    @if (Model == null)
+    {
+        <div class="alert alert-warning text-center">
+            This memory could not be displayed.
+        </div>
+    }
+    else
+    {
+        <div class="card mx-auto shadow-sm"
+             style="max-width: 750px; border-radius: 18px; overflow: hidden; border: 1px solid #e5dccb;">
+
+            <!-- MEMORY PHOTOS -->
+            @if (photos.Any())
+            {
+                <div class="shared-memory-gallery">
+
+                    @foreach (var photo in photos)
+                    {
+                        <img src="@Url.Content(photo)"
+                             alt="@Model.Title"
+                             class="shared-memory-image" />
+                    }
+
+                </div>
+            }
+
+            <div class="card-body p-4 p-md-5">
+
+                <p class="text-muted mb-2">
+                    <i class="bi bi-calendar-heart"></i>
+                    @Model.MemoryDate.ToString("dd MMMM yyyy")
+                </p>
+
+                <h2 class="mb-4"
+                    style="font-family: 'Playfair Display', serif; color: #435747;">
+                    @Model.Title
+                </h2>
+
+                <div class="mb-4"
+                     style="white-space: pre-line; line-height: 1.9; color: #514b42; font-size: 17px;">
+                    @Model.Story
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Category))
+                {
+                    <span class="badge rounded-pill"
+                          style="background-color: #435747; padding: 9px 15px;">
+                        @Model.Category
+                    </span>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.Place))
+                {
+                    <p class="text-muted mt-4 mb-0">
+                        <strong>Location:</strong> @Model.Place
+                    </p>
+                }
+
+            </div>
+        </div>
+    }
+
+    <div class="text-center mt-4">
+        <p style="color: #8a7966;">
+            Shared with love through MemoryLane ❧
+        </p>
+    </div>
+
+</div>

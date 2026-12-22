@@ -1,0 +1,179 @@
+﻿@model MemoryLane_D2_MVC.Models.Album
+
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="container mt-4">
+
+    <div class="mb-4">
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+            ← Back to Albums
+        </a>
+    </div>
+
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Message"]
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert">
+            </button>
+        </div>
+    }
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+
+        <div>
+            <h2>@Model.Name</h2>
+
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="text-muted mb-2">@Model.Description</p>
+            }
+
+            <p class="text-muted mb-0">
+                @Model.Memories.Count
+                @(Model.Memories.Count == 1 ? "Memory" : "Memories")
+            </p>
+        </div>
+
+        <a asp-controller="Albums"
+           asp-action="AddExisting"
+           asp-route-id="@Model.Id"
+           class="btn btn-success">
+            + Add Existing Memories
+        </a>
+
+    </div>
+
+    <hr />
+
+    @if (Model.Memories.Any())
+    {
+        <div class="row">
+
+            @foreach (var memory in Model.Memories)
+            {
+                <div class="col-md-4 mb-4">
+
+                    <div class="card shadow-sm h-100">
+
+                        @if (!string.IsNullOrWhiteSpace(memory.ImagePath))
+                        {
+                            <img src="@Url.Content(memory.ImagePath)"
+                                 class="card-img-top"
+                                 alt="@memory.Title"
+                                 style="height:220px; object-fit:cover;" />
+                        }
+                        else
+                        {
+                            <div class="d-flex align-items-center justify-content-center"
+                                 style="height:220px; background:#f5efe3;">
+                                <span class="text-muted">
+                                    No photo available ❧
+                                </span>
+                            </div>
+                        }
+
+                    <div class="card-body">
+
+                        <h5 class="card-title">
+                            @memory.Title
+                        </h5>
+
+                        <p class="text-muted small">
+                            @memory.MemoryDate.ToString("dd MMMM yyyy")
+                        </p>
+
+                        <p class="card-text">
+                            @((memory.Story ?? "").Length > 120
+                                                    ? (memory.Story ?? "").Substring(0, 120) + "..."
+                                                    : memory.Story)
+                    </p>
+
+                    @if (!string.IsNullOrWhiteSpace(memory.Category))
+                            {
+                                <span class="badge bg-success">
+                                    @memory.Category
+                                </span>
+                            }
+
+                            <div class="mt-3 d-flex flex-wrap gap-2">
+
+                                <a asp-controller="Memories"
+                                   asp-action="Details"
+                                   asp-route-id="@memory.Id"
+                                   class="btn btn-sm btn-outline-success">
+                                    View
+                                </a>
+
+                                <a asp-controller="Memories"
+                                   asp-action="Edit"
+                                   asp-route-id="@memory.Id"
+                                   class="btn btn-sm btn-outline-secondary">
+                                    Edit
+                                </a>
+
+                                <form asp-controller="Albums"
+                                      asp-action="RemoveMemory"
+                                      method="post"
+                                      onsubmit="return confirm('Remove this memory from the album? The memory itself and its photos will not be deleted.');">
+
+                                    @Html.AntiForgeryToken()
+
+                                    <input type="hidden"
+                                           name="albumId"
+                                           value="@Model.Id" />
+
+                                    <input type="hidden"
+                                           name="memoryId"
+                                           value="@memory.Id" />
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger">
+                                        Remove from Album
+                                    </button>
+
+                                </form>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+            }
+
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-5">
+
+            <h5>This album is empty.</h5>
+
+            <p class="text-muted">
+                Add memories you have already created or create a new memory.
+            </p>
+
+            <a asp-action="AddExisting"
+               asp-route-id="@Model.Id"
+               class="btn btn-success">
+                Add Existing Memories
+            </a>
+
+            <a asp-controller="Memories"
+               asp-action="Create"
+               asp-route-albumId="@Model.Id"
+               class="btn btn-outline-success">
+                Create New Memory
+            </a>
+
+        </div>
+    }
+
+</div>

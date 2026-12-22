@@ -19,5 +19,7 @@ namespace MemoryLane_D2_MVC.Models
         public ApplicationUser? User { get; set; }
 
         public ICollection<Memory> Memories { get; set; } = new List<Memory>();
+
+        public int MemoryCount { get; set; }
     }
 }

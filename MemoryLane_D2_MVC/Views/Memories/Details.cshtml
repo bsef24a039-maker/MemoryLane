@@ -1,0 +1,194 @@
+﻿@model MemoryLane_D2_MVC.Models.Memory
+
+@{
+    ViewData["Title"] = "View Memory";
+
+    var photos = Model.Photos?
+        .Select(p => p.ImagePath)
+        .Where(p => !string.IsNullOrWhiteSpace(p))
+        .ToList() ?? new List<string>();
+
+    if (!string.IsNullOrWhiteSpace(Model.ImagePath) &&
+        !photos.Contains(Model.ImagePath))
+    {
+        photos.Insert(0, Model.ImagePath);
+    }
+}
+
+<style>
+    .memory-details-page {
+        max-width: 950px;
+        margin: 40px auto;
+        padding: 20px;
+    }
+
+    .memory-details-card {
+        background: #fffdf8;
+        border: 1px solid #e9dfcc;
+        border-radius: 18px;
+        padding: 35px;
+        box-shadow: 0 8px 25px rgba(70, 55, 35, 0.08);
+    }
+
+    .memory-details-title {
+        color: #435747;
+        font-family: Georgia, serif;
+        font-size: 32px;
+        margin-bottom: 12px;
+    }
+
+    .memory-details-meta {
+        color: #8a806e;
+        font-size: 14px;
+        margin-bottom: 25px;
+    }
+
+    .memory-details-story {
+        color: #514b40;
+        font-size: 16px;
+        line-height: 1.9;
+        white-space: pre-wrap;
+        margin-top: 25px;
+    }
+
+    .memory-details-gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 15px;
+        margin-top: 25px;
+    }
+
+        /* Display complete photos without cropping */
+        .memory-details-gallery img {
+            width: 100%;
+            height: auto;
+            max-height: 450px;
+            object-fit: contain;
+            border-radius: 12px;
+            background: #f5f0e6;
+            transition: transform 0.25s ease;
+        }
+
+            .memory-details-gallery img:hover {
+                transform: scale(1.02);
+            }
+
+    .memory-details-label {
+        color: #435747;
+        font-weight: 600;
+        margin-bottom: 5px;
+    }
+
+    .memory-details-actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 30px;
+    }
+
+        .memory-details-actions a {
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+
+    .memory-back-button {
+        background: #eee8dc;
+        color: #514b40;
+    }
+
+    .memory-edit-button {
+        background: #435747;
+        color: white;
+    }
+
+    .memory-back-button:hover {
+        background: #e2d9c8;
+        color: #514b40;
+    }
+
+    .memory-edit-button:hover {
+        background: #344638;
+        color: white;
+    }
+
+    @@media (max-width: 600px) {
+        .memory-details-card {
+            padding: 20px;
+        }
+
+        .memory-details-title {
+            font-size: 25px;
+        }
+
+        .memory-details-gallery {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<div class="memory-details-page">
+
+    <div class="memory-details-card">
+
+        <h1 class="memory-details-title">
+            @Model.Title
+        </h1>
+
+        <div class="memory-details-meta">
+            📅 @Model.MemoryDate.ToString("dd MMMM yyyy")
+            &nbsp; · &nbsp;
+            📁 @Model.Category
+        </div>
+
+        <hr />
+
+        @if (!string.IsNullOrWhiteSpace(Model.Place))
+        {
+            <div class="mb-3">
+                <div class="memory-details-label">📍 Location</div>
+                <div>@Model.Place</div>
+            </div>
+        }
+
+        @if (photos.Any())
+        {
+            <h4 class="memory-details-label mt-4">
+                Memory Photos
+            </h4>
+
+            <div class="memory-details-gallery">
+
+                @foreach (var photo in photos)
+                {
+                    <img src="@Url.Content(photo)"
+                         alt="@Model.Title" />
+                }
+
+            </div>
+        }
+
+        <div class="memory-details-story">
+            @Model.Story
+        </div>
+
+        <div class="memory-details-actions">
+
+            <a asp-controller="Memories"
+               asp-action="Index"
+               class="memory-back-button">
+                ← Back to Memories
+            </a>
+
+            <a asp-controller="Memories"
+               asp-action="Edit"
+               asp-route-id="@Model.Id"
+               class="memory-edit-button">
+                ✎ Edit Memory
+            </a>
+
+        </div>
+
+    </div>
+
+</div>

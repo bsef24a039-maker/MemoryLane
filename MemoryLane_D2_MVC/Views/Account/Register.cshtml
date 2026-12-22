@@ -6,109 +6,86 @@
 }
 
 <main class="account-area">
+    <section class="account-card account-card-register">
 
-    <section class="account-card">
-
-        <div class="text-center mb-4">
-
-            <div class="account-logo">
-                <span class="brand-symbol">❧</span> MemoryLane
-            </div>
-
-            <p class="small-heading">START YOUR PERSONAL ARCHIVE</p>
-
-            <h1 class="section-title">Create an Account</h1>
-
-            <p class="form-intro">
-                Your memories deserve a home. Let's make one.
-            </p>
-
+        <div class="account-visual">
+            <div class="account-visual-kicker">EVERY MEMORY HAS A STORY</div>
+            <h2>Join MemoryLane</h2>
+            <p>Start saving your precious memories today. Give every beautiful moment a place to belong.</p>
+            <div class="account-visual-note">Keep the moments close ♡</div>
         </div>
 
-        <form asp-action="Register" method="post">
+        <div class="account-form-panel">
+            <div class="account-form-content">
+                <div class="text-center mb-4">
+                    <div class="account-logo">
+                        <span class="brand-symbol">❧</span> MemoryLane
+                    </div>
+                    <p class="small-heading">START YOUR PERSONAL ARCHIVE</p>
+                    <h1 class="section-title">Create an Account</h1>
+                    <p class="form-intro">Your memories deserve a home. Let's make one.</p>
+                </div>
 
-            <div asp-validation-summary="ModelOnly"
-                 class="text-danger mb-3">
+                <form asp-action="Register" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label"></label>
+                        <input asp-for="FullName" class="form-control" placeholder="Enter your full name" />
+                        <span asp-validation-for="FullName" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" placeholder="you@example.com" />
+                        <span asp-validation-for="Email" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <div class="input-group">
+                            <input asp-for="Password" type="password" class="form-control" placeholder="Create a password" />
+                            <button type="button" class="btn btn-outline-secondary" onclick="togglePassword('Password', this)">Show</button>
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="ConfirmPassword" class="form-label"></label>
+                        <div class="input-group">
+                            <input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Enter password again" />
+                            <button type="button" class="btn btn-outline-secondary" onclick="togglePassword('ConfirmPassword', this)">Show</button>
+                        </div>
+                        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-terracotta w-100">Create My Account</button>
+                </form>
+
+                <p class="text-center mt-4 mb-0 small">
+                    Already have an account?
+                    <a asp-action="Login" class="form-link fw-semibold">Login</a>
+                </p>
             </div>
-
-            <div class="mb-3">
-
-                <label asp-for="FullName" class="form-label"></label>
-
-                <input asp-for="FullName"
-                       class="form-control"
-                       placeholder="Enter your full name" />
-
-                <span asp-validation-for="FullName"
-                      class="text-danger">
-                </span>
-
-            </div>
-
-            <div class="mb-3">
-
-                <label asp-for="Email" class="form-label"></label>
-
-                <input asp-for="Email"
-                       class="form-control"
-                       placeholder="you@example.com" />
-
-                <span asp-validation-for="Email"
-                      class="text-danger">
-                </span>
-
-            </div>
-
-            <div class="mb-3">
-
-                <label asp-for="Password" class="form-label"></label>
-
-                <input asp-for="Password"
-                       class="form-control"
-                       placeholder="Create a password" />
-
-                <span asp-validation-for="Password"
-                      class="text-danger">
-                </span>
-
-            </div>
-
-            <div class="mb-4">
-
-                <label asp-for="ConfirmPassword"
-                       class="form-label">
-                </label>
-
-                <input asp-for="ConfirmPassword"
-                       class="form-control"
-                       placeholder="Enter password again" />
-
-                <span asp-validation-for="ConfirmPassword"
-                      class="text-danger">
-                </span>
-
-            </div>
-
-            <button type="submit"
-                    class="btn btn-terracotta w-100">
-                Create My Account
-            </button>
-
-        </form>
-
-        <p class="text-center mt-4 mb-0 small">
-            Already have an account?
-
-            <a asp-action="Login"
-               class="form-link fw-semibold">
-                Login
-            </a>
-        </p>
+        </div>
 
     </section>
-
 </main>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        function togglePassword(inputId, button) {
+            const passwordInput = document.getElementById(inputId);
+
+            if (passwordInput.type === "password") {
+                passwordInput.type = "text";
+                button.textContent = "Hide";
+            } else {
+                passwordInput.type = "password";
+                button.textContent = "Show";
+            }
+        }
+    </script>
 }

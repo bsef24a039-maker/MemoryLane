@@ -22,6 +22,37 @@ namespace MemoryLane_D2_MVC.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MemoryLane_D2_MVC.Models.Album", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("MemoryCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Album");
+                });
+
             modelBuilder.Entity("MemoryLane_D2_MVC.Models.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -99,6 +130,9 @@ namespace MemoryLane_D2_MVC.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AlbumId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -110,12 +144,21 @@ namespace MemoryLane_D2_MVC.Migrations
                     b.Property<string>("ImagePath")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("IsFavourite")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsShared")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime>("MemoryDate")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Place")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid?>("ShareToken")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Story")
                         .IsRequired()
@@ -133,9 +176,36 @@ namespace MemoryLane_D2_MVC.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AlbumId");
+
                     b.HasIndex("UserId");
 
                     b.ToTable("Memories");
+                });
+
+            modelBuilder.Entity("MemoryLane_D2_MVC.Models.MemoryPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ImagePath")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("MemoryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemoryId");
+
+                    b.ToTable("MemoryPhotos");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -275,15 +345,43 @@ namespace MemoryLane_D2_MVC.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("MemoryLane_D2_MVC.Models.Album", b =>
+                {
+                    b.HasOne("MemoryLane_D2_MVC.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MemoryLane_D2_MVC.Models.Memory", b =>
                 {
+                    b.HasOne("MemoryLane_D2_MVC.Models.Album", "Album")
+                        .WithMany("Memories")
+                        .HasForeignKey("AlbumId");
+
                     b.HasOne("MemoryLane_D2_MVC.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Album");
+
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MemoryLane_D2_MVC.Models.MemoryPhoto", b =>
+                {
+                    b.HasOne("MemoryLane_D2_MVC.Models.Memory", "Memory")
+                        .WithMany("Photos")
+                        .HasForeignKey("MemoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Memory");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -335,6 +433,16 @@ namespace MemoryLane_D2_MVC.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MemoryLane_D2_MVC.Models.Album", b =>
+                {
+                    b.Navigation("Memories");
+                });
+
+            modelBuilder.Entity("MemoryLane_D2_MVC.Models.Memory", b =>
+                {
+                    b.Navigation("Photos");
                 });
 #pragma warning restore 612, 618
         }

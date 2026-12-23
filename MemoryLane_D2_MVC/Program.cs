@@ -5,8 +5,12 @@ using MemoryLane_D2_MVC.Interfaces;
 using MemoryLane_D2_MVC.Repositories;
 using MemoryLane_D2_MVC.Hubs;
 using MemoryLane_D2_MVC.Middleware;
+
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+
+using Azure.Identity;
+using Azure.Storage.Blobs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,6 +49,38 @@ builder.Services.AddSession(options =>
 // SignalR Configuration
 builder.Services.AddSignalR();
 
+// Azure Blob Storage Configuration
+BlobServiceClient blobServiceClient;
+
+if (builder.Environment.IsDevelopment())
+{
+    // Local development: use connection string from User Secrets
+    var connectionString = builder.Configuration[
+        "AzureStorage:ConnectionString"];
+
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException(
+            "Azure Storage connection string is missing from User Secrets.");
+    }
+
+    blobServiceClient = new BlobServiceClient(connectionString);
+}
+else
+{
+    // Azure App Service: use Managed Identity
+    blobServiceClient = new BlobServiceClient(
+        new Uri("https://memorylanestorage.blob.core.windows.net"),
+        new ManagedIdentityCredential());
+}
+
+builder.Services.AddSingleton(blobServiceClient);
+
+// Azure Blob Container
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<BlobServiceClient>()
+      .GetBlobContainerClient("memorylane-photos"));
+
 // Identity Configuration
 builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 {
@@ -61,23 +97,18 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 // Authorization Policies
 builder.Services.AddAuthorization(options =>
 {
-    // Role-based authorization
     options.AddPolicy("AdminOnly", policy =>
-        policy.RequireAuthenticatedUser()
-              .RequireRole("Admin"));
+        policy.RequireAuthenticatedUser().RequireRole("Admin"));
 
-    // Claims-based authorization
     options.AddPolicy("ManageUsers", policy =>
         policy.RequireAuthenticatedUser()
               .RequireClaim("Permission", "ManageUsers"));
 
-    // Admin role AND admin permission claim
     options.AddPolicy("AdminManagement", policy =>
         policy.RequireAuthenticatedUser()
               .RequireRole("Admin")
               .RequireClaim("Permission", "ManageUsers"));
 
-    // Users and admins can access their memory area
     options.AddPolicy("MemoryAccess", policy =>
         policy.RequireAuthenticatedUser()
               .RequireRole("User", "Admin"));
@@ -89,11 +120,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
-
     await DbInitializer.SeedRolesAndAdminAsync(services);
 }
 
-// Middleware
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -101,27 +130,55 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
 app.UseStaticFiles();
 
-// Custom Request Logging Middleware
 app.UseMiddleware<RequestLoggingMiddleware>();
 
 app.UseRouting();
 
 app.UseSession();
-
 app.UseAuthentication();
 app.UseAuthorization();
 
-// SignalR Hub Route
+// Azure Blob Storage Image Endpoint
+app.MapGet("/uploads/{fileName}", async (
+    string fileName,
+    BlobContainerClient container) =>
+{
+    var safeFileName = Path.GetFileName(fileName);
+
+    if (string.IsNullOrWhiteSpace(safeFileName) ||
+        safeFileName != fileName)
+    {
+        return Results.BadRequest();
+    }
+
+    var blobClient = container.GetBlobClient(safeFileName);
+
+    var exists = await blobClient.ExistsAsync();
+
+    if (!exists.Value)
+    {
+        return Results.NotFound();
+    }
+
+    var download = await blobClient.DownloadStreamingAsync();
+
+    return Results.Stream(
+        download.Value.Content,
+        download.Value.Details.ContentType
+            ?? "application/octet-stream");
+});
+
+// SignalR Hub
 app.MapHub<NotificationHub>("/notificationHub");
 
-// Routing
+// MVC Default Route
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
+// Identity Razor Pages
 app.MapRazorPages();
 
 app.Run();

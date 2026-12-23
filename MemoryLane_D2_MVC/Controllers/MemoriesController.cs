@@ -1,3 +1,6 @@
+
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using MemoryLane_D2_MVC.Interfaces;
 using MemoryLane_D2_MVC.Models;
 using MemoryLane_D2_MVC.Hubs;
@@ -5,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.AspNetCore.StaticFiles;
 using System.Security.Claims;
 
 namespace MemoryLane_D2_MVC.Controllers;
@@ -14,7 +18,7 @@ public class MemoriesController : Controller
 {
     private readonly IMemoryRepository _memoryRepository;
     private readonly IAlbumRepository _albumRepository;
-    private readonly IWebHostEnvironment _env;
+    private readonly BlobContainerClient _blobContainer;
     private readonly IHubContext<NotificationHub> _hubContext;
     private readonly IMemoryCache _cache;
 
@@ -29,13 +33,13 @@ public class MemoriesController : Controller
     public MemoriesController(
         IMemoryRepository memoryRepository,
         IAlbumRepository albumRepository,
-        IWebHostEnvironment env,
+        BlobContainerClient blobContainer,
         IHubContext<NotificationHub> hubContext,
         IMemoryCache cache)
     {
         _memoryRepository = memoryRepository;
         _albumRepository = albumRepository;
-        _env = env;
+        _blobContainer = blobContainer;
         _hubContext = hubContext;
         _cache = cache;
     }
@@ -338,7 +342,6 @@ public class MemoriesController : Controller
         if (item == null)
             return NotFound();
 
-        // Load all photos belonging to this memory.
         item.Photos = (await _memoryRepository
             .GetPhotosByMemoryIdAsync(id, UserId)).ToList();
 
@@ -456,7 +459,7 @@ public class MemoriesController : Controller
                 .FirstOrDefault();
         }
 
-        // Save newly uploaded photos.
+        // Save newly uploaded photos to Azure Blob Storage.
         var uploadedPhotos = new List<MemoryPhoto>();
 
         if (photos != null)
@@ -488,10 +491,10 @@ public class MemoriesController : Controller
                 id, UserId, uploadedPhotos);
         }
 
-        // Delete physical files only after database updates succeed.
+        // Delete photos from Azure after database updates succeed.
         foreach (var path in removedPaths.Distinct())
         {
-            DeletePhotoFile(path);
+            await DeletePhotoFileAsync(path);
         }
 
         TempData["Message"] = "Memory updated successfully.";
@@ -538,7 +541,7 @@ public class MemoriesController : Controller
 
         foreach (var path in imagePaths.Distinct())
         {
-            DeletePhotoFile(path);
+            await DeletePhotoFileAsync(path);
         }
 
         _cache.Remove(CategoryCacheKey);
@@ -582,27 +585,38 @@ public class MemoriesController : Controller
         }
     }
 
-    // Save one uploaded photo
+    // Save one uploaded photo to Azure Blob Storage
     private async Task<string> SavePhoto(IFormFile photo)
     {
         var ext = Path.GetExtension(photo.FileName).ToLowerInvariant();
         var name = $"{Guid.NewGuid()}{ext}";
 
-        var folder = Path.Combine(_env.WebRootPath, "uploads");
+        var blobClient = _blobContainer.GetBlobClient(name);
 
-        Directory.CreateDirectory(folder);
+        var contentTypeProvider = new FileExtensionContentTypeProvider();
 
-        var filePath = Path.Combine(folder, name);
+        if (!contentTypeProvider.TryGetContentType(name, out var contentType))
+        {
+            contentType = "application/octet-stream";
+        }
 
-        using var stream = System.IO.File.Create(filePath);
+        using var stream = photo.OpenReadStream();
 
-        await photo.CopyToAsync(stream);
+        await blobClient.UploadAsync(
+            stream,
+            new BlobUploadOptions
+            {
+                HttpHeaders = new BlobHttpHeaders
+                {
+                    ContentType = contentType
+                }
+            });
 
         return "/uploads/" + name;
     }
 
-    // Delete a photo file only when it belongs to the uploads folder.
-    private void DeletePhotoFile(string? imagePath)
+    // Delete a photo from Azure Blob Storage
+    private async Task DeletePhotoFileAsync(string? imagePath)
     {
         if (string.IsNullOrWhiteSpace(imagePath))
             return;
@@ -612,22 +626,8 @@ public class MemoriesController : Controller
         if (string.IsNullOrWhiteSpace(fileName))
             return;
 
-        var uploadsFolder = Path.GetFullPath(
-            Path.Combine(_env.WebRootPath, "uploads"));
-
-        var filePath = Path.GetFullPath(
-            Path.Combine(uploadsFolder, fileName));
-
-        if (!filePath.StartsWith(
-                uploadsFolder + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        if (System.IO.File.Exists(filePath))
-        {
-            System.IO.File.Delete(filePath);
-        }
+        await _blobContainer
+            .GetBlobClient(fileName)
+            .DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots);
     }
 }
